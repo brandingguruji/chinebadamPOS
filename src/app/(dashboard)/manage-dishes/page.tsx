@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, FormEvent } from 'react';
+import { useEffect, useState, FormEvent, ChangeEvent } from 'react';
 import { getToken } from '@/lib/auth';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
@@ -9,6 +9,7 @@ import {
   createDish,
   updateDish,
   deleteDish,
+  importDishes,
   getCategories,
   createCategory,
   updateCategory,
@@ -16,7 +17,65 @@ import {
 } from '@/lib/api';
 import type { Dish, Category } from '@/types';
 import clsx from 'clsx';
-import { Plus, Search, Edit3, Trash2, X, CheckCircle2, Tags, Check } from 'lucide-react';
+import { Plus, Search, Edit3, Trash2, X, CheckCircle2, Tags, Check, Download, Upload, FileSpreadsheet } from 'lucide-react';
+
+
+function escapeCsvCell(value: unknown): string {
+  const s = String(value ?? '');
+  if (/[",\n\r]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+function parseCsvText(text: string): string[][] {
+  const cleaned = text.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    const next = cleaned[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(cell);
+        cell = '';
+      } else if (ch === '\r' && next === '\n') {
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = '';
+        i++;
+      } else if (ch === '\n' || ch === '\r') {
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = '';
+      } else {
+        cell += ch;
+      }
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows.filter((r) => r.some((c) => c.trim() !== ''));
+}
 
 export default function ManageDishesPage() {
   const [dishes, setDishes] = useState<Dish[]>([]);
@@ -48,6 +107,15 @@ export default function ManageDishesPage() {
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [editingCatName, setEditingCatName] = useState('');
   const [editingCatImage, setEditingCatImage] = useState('');
+
+  // Export / Import CSV modal state
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importRows, setImportRows] = useState<
+    Array<{ id?: string; name: string; category: string; price: number; description?: string; image?: string; available?: boolean }>
+  >([]);
+  const [importFileName, setImportFileName] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importing, setImporting] = useState(false);
 
 
   const token = getToken() ?? '';
@@ -244,6 +312,130 @@ export default function ManageDishesPage() {
     }
   }
 
+
+  // ─── Export & Import CSV ───────────────────────────────────────────────────
+
+  function handleExportCsv() {
+    const headers = ['id', 'name', 'category', 'price', 'description', 'image', 'available'];
+    const lines = [
+      headers.join(','),
+      ...dishes.map((d) =>
+        [
+          d.id,
+          d.name,
+          d.category,
+          d.price,
+          d.description || '',
+          d.image || '',
+          d.available !== false ? 'true' : 'false',
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      ),
+    ];
+
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chinebadam-menu-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${dishes.length} menu items to CSV`);
+  }
+
+  function handleImportFileChange(e: ChangeEvent<HTMLInputElement>) {
+    setImportError('');
+    setImportRows([]);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportFileName(file.name);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result ?? '');
+        const rows = parseCsvText(text);
+        if (rows.length < 2) {
+          setImportError('CSV file must include a header row and at least one menu item.');
+          return;
+        }
+
+        const headers = rows[0].map((h) => h.trim().toLowerCase());
+        const idxId = headers.indexOf('id');
+        const idxName = headers.findIndex((h) => h === 'name' || h === 'dish' || h === 'dish name' || h === 'item');
+        const idxCat = headers.findIndex((h) => h === 'category' || h === 'cat');
+        const idxPrice = headers.findIndex((h) => h === 'price' || h === 'rate');
+        const idxDesc = headers.findIndex((h) => h === 'description' || h === 'desc');
+        const idxImg = headers.findIndex((h) => h === 'image' || h === 'image url' || h === 'imageurl');
+        const idxAvail = headers.findIndex((h) => h === 'available' || h === 'status');
+
+        if (idxName === -1 || idxCat === -1 || idxPrice === -1) {
+          setImportError('CSV must have columns: name, category, and price. Tip: Export your current menu first to get the exact template.');
+          return;
+        }
+
+        const parsed: typeof importRows = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          const itemName = (r[idxName] ?? '').trim();
+          const itemCat = (r[idxCat] ?? '').trim();
+          const itemPrice = Number((r[idxPrice] ?? '').replace(/[^0-9.]/g, ''));
+          if (!itemName || !itemCat || Number.isNaN(itemPrice) || itemPrice <= 0) continue;
+
+          const availRaw = idxAvail !== -1 ? (r[idxAvail] ?? 'true').trim().toLowerCase() : 'true';
+          const isAvail = !(availRaw === 'false' || availRaw === '0' || availRaw === 'no' || availRaw === 'unavailable');
+
+          parsed.push({
+            id: idxId !== -1 ? (r[idxId] ?? '').trim() : '',
+            name: itemName,
+            category: itemCat,
+            price: itemPrice,
+            description: idxDesc !== -1 ? (r[idxDesc] ?? '').trim() : '',
+            image: idxImg !== -1 ? (r[idxImg] ?? '').trim() : '',
+            available: isAvail,
+          });
+        }
+
+        if (parsed.length === 0) {
+          setImportError('No valid rows found. Make sure each row has a name, category, and price > 0.');
+          return;
+        }
+
+        setImportRows(parsed);
+      } catch {
+        setImportError('Could not read CSV file. Please check the file format.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  async function handleConfirmImport() {
+    if (importRows.length === 0) return;
+    setImporting(true);
+    setImportError('');
+    try {
+      const res = await importDishes(token, importRows);
+      const [freshDishes, freshCats] = await Promise.all([getDishes(token), getCategories(token)]);
+      setDishes(freshDishes);
+      setCategoriesList(freshCats);
+      setShowImportModal(false);
+      setImportRows([]);
+      setImportFileName('');
+      toast.success(
+        `Menu imported: ${res.updatedCount} updated, ${res.createdCount} added${
+          res.categoriesCreated > 0 ? `, ${res.categoriesCreated} new categories` : ''
+        }`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to import menu';
+      setImportError(msg);
+      toast.error(msg);
+    } finally {
+      setImporting(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -262,7 +454,28 @@ export default function ManageDishesPage() {
             {dishes.length} dishes across {allCategoryNames.length} categories
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-xs"
+          >
+            <Download size={15} className="text-teal-600" />
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setImportError('');
+              setImportRows([]);
+              setImportFileName('');
+              setShowImportModal(true);
+            }}
+            className="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-xs"
+          >
+            <Upload size={15} className="text-indigo-600" />
+            Import CSV
+          </button>
           <button
             onClick={() => {
               setCatError('');
@@ -631,6 +844,90 @@ export default function ManageDishesPage() {
                   );
                 })
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Menu CSV Modal */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet size={18} className="text-[#0D9488]" />
+                <h2 className="text-lg font-bold text-slate-800">Import Menu (CSV)</h2>
+              </div>
+              <button onClick={() => setShowImportModal(false)} className="text-slate-400 hover:text-slate-700">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="bg-teal-50/70 border border-teal-100 rounded-xl p-3.5 text-xs text-teal-900 space-y-1.5">
+              <div className="font-bold">How bulk update &amp; add works:</div>
+              <ul className="list-disc pl-4 space-y-0.5 text-teal-800">
+                <li>Click <strong>Export CSV</strong> first to edit existing items in Excel / Google Sheets.</li>
+                <li>Existing items (matched by <code>id</code> or <code>name</code>) will be <strong>updated</strong>; new rows will be <strong>added</strong>.</li>
+                <li>Any new <strong>category</strong> in your CSV will be created automatically.</li>
+              </ul>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1 mt-1 text-[#0D9488] font-bold hover:underline"
+              >
+                <Download size={12} />
+                Download current menu as CSV template
+              </button>
+            </div>
+
+            {importError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-xl px-3.5 py-2.5">
+                {importError}
+              </div>
+            )}
+
+            <label className="block border-2 border-dashed border-slate-200 hover:border-teal-400 rounded-2xl p-5 text-center cursor-pointer transition bg-slate-50/50">
+              <Upload size={22} className="mx-auto text-slate-400 mb-1.5" />
+              <div className="text-xs font-bold text-slate-700">
+                {importFileName || 'Click to choose a .csv file'}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">
+                Columns: id, name, category, price, description, image, available
+              </div>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleImportFileChange}
+                className="hidden"
+              />
+            </label>
+
+            {importRows.length > 0 && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5 text-xs text-emerald-800 flex items-center justify-between">
+                <span>
+                  Ready to import <strong>{importRows.length}</strong> items across{' '}
+                  <strong>{new Set(importRows.map((r) => r.category.toLowerCase())).size}</strong> categories.
+                </span>
+                <CheckCircle2 size={15} className="text-emerald-600 flex-shrink-0" />
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={importRows.length === 0 || importing}
+                onClick={handleConfirmImport}
+                className="px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] disabled:bg-teal-300 text-white text-xs font-semibold transition"
+              >
+                {importing ? 'Importing...' : `Import ${importRows.length || ''} Items`}
+              </button>
             </div>
           </div>
         </div>

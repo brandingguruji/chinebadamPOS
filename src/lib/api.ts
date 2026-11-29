@@ -111,6 +111,31 @@ export async function updateDish(
   });
 }
 
+export async function importDishes(
+  token: string,
+  items: Array<{
+    id?: string;
+    name: string;
+    category: string;
+    price: number;
+    description?: string;
+    image?: string;
+    available?: boolean;
+  }>
+) {
+  return apiFetch<{
+    createdCount: number;
+    updatedCount: number;
+    categoriesCreated: number;
+    skippedCount: number;
+    errors: string[];
+  }>('/api/dishes/import', {
+    method: 'POST',
+    body: JSON.stringify({ items }),
+    headers: authHeaders(token),
+  });
+}
+
 export async function deleteDish(token: string, id: string) {
   return apiFetch<{ message: string }>(`/api/dishes/${id}`, {
     method: 'DELETE',

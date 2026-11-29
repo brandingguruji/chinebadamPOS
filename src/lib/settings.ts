@@ -8,6 +8,7 @@ export interface StoreSettings {
   address: string;
   phone: string;
   whatsappLink: string;
+  publicUrl: string;
   openingHours: string;
   availableOnZomato: boolean;
   zomatoLink: string;
@@ -28,6 +29,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   address: '',
   phone: '',
   whatsappLink: '',
+  publicUrl: 'https://chinebadam-pos.vercel.app',
   openingHours: '',
   availableOnZomato: false,
   zomatoLink: '',
@@ -124,4 +126,20 @@ export async function uploadStoreLogo(
     throw new Error(err.error || `HTTP ${res.status}`);
   }
   return res.json();
+}
+
+export const DEFAULT_PUBLIC_URL = 'https://chinebadam-pos.vercel.app';
+
+export function resolvePublicMenuUrl(customUrl?: string): string {
+  const cleaned = (customUrl || '').trim().replace(/\/+$/, '');
+  if (cleaned && !/localhost|127\.0\.0\.1/i.test(cleaned)) {
+    return /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+  }
+  if (typeof window !== 'undefined') {
+    const origin = window.location.origin;
+    if (origin && !/localhost|127\.0\.0\.1/i.test(origin)) {
+      return origin;
+    }
+  }
+  return DEFAULT_PUBLIC_URL;
 }

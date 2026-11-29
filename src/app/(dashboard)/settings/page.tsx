@@ -24,6 +24,7 @@ import {
   fetchStoreSettingsFromDB,
   saveStoreSettingsToDB,
   uploadStoreLogo,
+  resolvePublicMenuUrl,
   type StoreType,
 } from '@/lib/settings';
 import clsx from 'clsx';
@@ -41,7 +42,7 @@ export default function SettingsPage() {
   const [swiggyLink, setSwiggyLink] = useState('');
   const [availableOnOwnlly, setAvailableOnOwnlly] = useState(false);
   const [ownllyLink, setOwnllyLink] = useState('');
-  const [publicMenuUrl, setPublicMenuUrl] = useState('/');
+  const [publicUrl, setPublicUrl] = useState('https://chinebadam-pos.vercel.app');
   const [gstNumber, setGstNumber] = useState('');
   const [fssaiNumber, setFssaiNumber] = useState('');
   const [taxRate, setTaxRate] = useState('5');
@@ -73,6 +74,7 @@ export default function SettingsPage() {
       setAddress(s.address);
       setPhone(s.phone);
       setWhatsappLink(s.whatsappLink || '');
+      setPublicUrl(s.publicUrl || 'https://chinebadam-pos.vercel.app');
       setOpeningHours(s.openingHours || '');
       setAvailableOnZomato(Boolean(s.availableOnZomato));
       setZomatoLink(s.zomatoLink || '');
@@ -87,9 +89,7 @@ export default function SettingsPage() {
       setLogo(s.logo);
       setStoreType(s.storeType);
     };
-    if (typeof window !== 'undefined') {
-      setPublicMenuUrl(window.location.origin);
-    }
+
     apply(loadStoreSettings());
     fetchStoreSettingsFromDB().then(apply);
 
@@ -166,6 +166,7 @@ export default function SettingsPage() {
         address: address.trim(),
         phone: phone.trim(),
         whatsappLink: whatsappLink.trim(),
+        publicUrl: publicUrl.trim(),
         openingHours: openingHours.trim(),
         availableOnZomato,
         zomatoLink: zomatoLink.trim(),
@@ -507,34 +508,44 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* Public Digital Menu Share Box */}
-          <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200/80 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold text-teal-900">Public Digital Menu Link</div>
-              <div className="text-[11px] text-teal-700 truncate">{publicMenuUrl}</div>
+          {/* Public Digital Menu Share Box (Never shows localhost) */}
+          <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200/80 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-teal-900">Public Digital Menu Link</div>
+                <div className="text-[11px] text-teal-700 truncate">{resolvePublicMenuUrl(publicUrl)}</div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = resolvePublicMenuUrl(publicUrl);
+                    navigator.clipboard?.writeText(url);
+                    toast.success('Public menu link copied!');
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 hover:bg-teal-100 text-xs font-bold transition"
+                >
+                  <Copy size={12} />
+                  Copy
+                </button>
+                <a
+                  href={resolvePublicMenuUrl(publicUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold transition"
+                >
+                  <ExternalLink size={12} />
+                  Open
+                </a>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(publicMenuUrl);
-                  toast.success('Public menu link copied!');
-                }}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 hover:bg-teal-100 text-xs font-bold transition"
-              >
-                <Copy size={12} />
-                Copy
-              </button>
-              <a
-                href="/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold transition"
-              >
-                <ExternalLink size={12} />
-                Open
-              </a>
-            </div>
+            <input
+              type="url"
+              value={publicUrl}
+              onChange={(e) => setPublicUrl(e.target.value)}
+              placeholder="https://chinebadam-pos.vercel.app"
+              className="w-full px-3 py-1.5 text-xs bg-white border border-teal-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+            />
           </div>
 
           {/* Store Address */}

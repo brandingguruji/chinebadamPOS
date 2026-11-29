@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { getDashboardStats, getStocks, updateStock, getBulkOrders } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
-import { loadStoreSettings, type StoreType } from '@/lib/settings';
+import { loadStoreSettings, resolvePublicMenuUrl, type StoreType } from '@/lib/settings';
 import { ThermalReceiptModal, type ReceiptData } from '@/components/ThermalReceiptModal';
 import type { DashboardStats, StockItem, BulkOrder } from '@/types';
 import {
@@ -24,6 +24,9 @@ import {
   Zap,
   ArrowRight,
   ExternalLink,
+  Share2,
+  Copy,
+  MessageCircle,
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -86,13 +89,20 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [restockingId, setRestockingId] = useState<string | null>(null);
   const [storeType, setStoreType] = useState<StoreType>('big');
+  const [storeName, setStoreName] = useState('Chinebadam');
+  const [publicMenuUrl, setPublicMenuUrl] = useState('https://chinebadam-pos.vercel.app');
   const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
   const alertedRef = useRef(false);
 
   const toast = useToast();
 
   useEffect(() => {
-    const sync = () => setStoreType(loadStoreSettings().storeType);
+    const sync = () => {
+      const s = loadStoreSettings();
+      setStoreType(s.storeType);
+      setStoreName(s.name || 'Chinebadam');
+      setPublicMenuUrl(resolvePublicMenuUrl(s.publicUrl));
+    };
     sync();
     window.addEventListener('pos-settings-updated', sync);
     return () => window.removeEventListener('pos-settings-updated', sync);
@@ -212,15 +222,27 @@ export default function DashboardPage() {
             Quick POS
             <ArrowRight size={13} />
           </Link>
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                navigator
+                  .share({
+                    title: `${storeName} Digital Menu`,
+                    text: `Explore ${storeName} menu & order directly on WhatsApp:`,
+                    url: publicMenuUrl,
+                  })
+                  .catch(() => {});
+              } else {
+                navigator.clipboard?.writeText(publicMenuUrl);
+                toast.success('Public menu link copied!');
+              }
+            }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-teal-300 text-teal-700 hover:bg-teal-50 text-xs font-bold shadow-xs transition"
           >
-            <ExternalLink size={13} />
-            Public Menu
-          </a>
+            <Share2 size={13} />
+            Share Menu
+          </button>
           <button
             type="button"
             onClick={() => setSelectedDate(today)}
@@ -275,6 +297,52 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
+          {/* Share External Public Menu Banner */}
+          <div className="mb-6 bg-gradient-to-r from-teal-50 via-emerald-50/70 to-white border border-teal-200/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-extrabold uppercase tracking-wide text-teal-800 flex items-center gap-1.5">
+                <Share2 size={13} />
+                Share Your Public Digital Menu
+              </div>
+              <div className="text-xs sm:text-sm font-semibold text-slate-700 truncate mt-0.5">
+                {publicMenuUrl}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(publicMenuUrl);
+                  toast.success('Menu link copied to clipboard!');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+              >
+                <Copy size={13} />
+                Copy Link
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(
+                  `Check out ${storeName}'s digital menu & order directly on WhatsApp: ${publicMenuUrl}`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold shadow-xs transition"
+              >
+                <MessageCircle size={13} />
+                Share on WhatsApp
+              </a>
+              <a
+                href={publicMenuUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold shadow-xs transition"
+              >
+                <ExternalLink size={13} />
+                Open
+              </a>
+            </div>
+          </div>
+
           {/* Top Low Stock Alert Banner */}
           {lowStocks.length > 0 && (
             <div className="mb-6 bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
