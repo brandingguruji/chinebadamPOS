@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { getDashboardStats, getStocks, updateStock, getBulkOrders } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
-import { loadStoreSettings, resolvePublicMenuUrl, type StoreType } from '@/lib/settings';
+import { loadStoreSettings, saveStoreSettingsToDB, resolvePublicMenuUrl, type StoreType, type StoreStatus } from '@/lib/settings';
 import { ThermalReceiptModal, type ReceiptData } from '@/components/ThermalReceiptModal';
 import type { DashboardStats, StockItem, BulkOrder } from '@/types';
 import {
@@ -91,6 +91,8 @@ export default function DashboardPage() {
   const [storeType, setStoreType] = useState<StoreType>('big');
   const [storeName, setStoreName] = useState('Chinebadam');
   const [publicMenuUrl, setPublicMenuUrl] = useState('https://chinebadam-pos.vercel.app');
+  const [storeStatus, setStoreStatus] = useState<StoreStatus>('open');
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
   const alertedRef = useRef(false);
 
@@ -102,6 +104,7 @@ export default function DashboardPage() {
       setStoreType(s.storeType);
       setStoreName(s.name || 'Chinebadam');
       setPublicMenuUrl(resolvePublicMenuUrl(s.publicUrl));
+      setStoreStatus(s.storeStatus || 'open');
     };
     sync();
     window.addEventListener('pos-settings-updated', sync);
@@ -132,6 +135,27 @@ export default function DashboardPage() {
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [selectedDate, toast]);
+
+  async function handleDashboardStatusChange(nextStatus: StoreStatus) {
+    const token = getToken();
+    if (!token) return;
+    setStoreStatus(nextStatus);
+    setUpdatingStatus(true);
+    try {
+      const current = loadStoreSettings();
+      await saveStoreSettingsToDB(token, { ...current, storeStatus: nextStatus });
+      toast.success(
+        nextStatus === 'open'
+          ? 'Store is now OPEN on your public menu'
+          : 'Live Store Status updated on your public menu'
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to update status');
+      setStoreStatus(loadStoreSettings().storeStatus || 'open');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
 
   async function handleQuickRestock(item: StockItem) {
     const token = getToken();
@@ -309,6 +333,25 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={storeStatus}
+                disabled={updatingStatus}
+                onChange={(e) => handleDashboardStatusChange(e.target.value as StoreStatus)}
+                aria-label="Live Store Status"
+                className={clsx(
+                  'px-3 py-2 rounded-xl text-xs font-bold border focus:outline-none focus:ring-2 transition',
+                  storeStatus === 'open'
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800 focus:ring-emerald-400'
+                    : 'bg-rose-50 border-rose-300 text-rose-700 focus:ring-rose-400'
+                )}
+              >
+                <option value="open">● Open (Live)</option>
+                <option value="closed_today">● Closed Today</option>
+                <option value="temp_closed">● Temporarily Closed</option>
+                <option value="staff_issue">● Staff Issue</option>
+                <option value="high_demand">● High Demand</option>
+                <option value="holiday">● Holiday</option>
+              </select>
               <button
                 type="button"
                 onClick={() => {

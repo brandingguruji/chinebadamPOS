@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { isAuthenticated, getToken, removeToken } from '@/lib/auth';
 import { LoginView } from '@/components/LoginView';
 import { getMe, getStocks } from '@/lib/api';
-import { loadStoreSettings, fetchStoreSettingsFromDB, type StoreType } from '@/lib/settings';
+import { useToast } from '@/components/ToastProvider';
+import { loadStoreSettings, fetchStoreSettingsFromDB, saveStoreSettingsToDB, resolvePublicMenuUrl, type StoreType, type StoreStatus } from '@/lib/settings';
 import clsx from 'clsx';
 import {
   LayoutGrid,
@@ -28,6 +29,8 @@ import {
   PartyPopper,
   ChevronDown,
   ShoppingBag,
+  MessageCircle,
+  Radio,
 } from 'lucide-react';
 
 const PRIMARY_NAV = [
@@ -70,6 +73,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [brandName, setBrandName] = useState('Chinebadam');
   const [brandLogo, setBrandLogo] = useState('');
   const [storeType, setStoreType] = useState<StoreType>('big');
+  const [storeStatus, setStoreStatus] = useState<StoreStatus>('open');
+  const [publicMenuUrl, setPublicMenuUrl] = useState('https://chinebadam-pos.vercel.app');
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const toast = useToast();
   const [lowStockCount, setLowStockCount] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -99,6 +106,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         if (s.name) setBrandName(s.name);
         setBrandLogo(s.logo || '');
         setStoreType(s.storeType);
+        setStoreStatus(s.storeStatus || 'open');
+        setPublicMenuUrl(resolvePublicMenuUrl(s.publicUrl));
       } catch {}
     };
     syncBrand();
@@ -106,6 +115,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       if (s.name) setBrandName(s.name);
       setBrandLogo(s.logo || '');
       setStoreType(s.storeType);
+      setStoreStatus(s.storeStatus || 'open');
+      setPublicMenuUrl(resolvePublicMenuUrl(s.publicUrl));
     });
     window.addEventListener('pos-settings-updated', syncBrand);
     return () => window.removeEventListener('pos-settings-updated', syncBrand);
@@ -144,6 +155,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       return () => window.removeEventListener('pos-stocks-updated', fetchAlerts);
     }
   }, [router, pathname]);
+
+  async function handleQuickStatusChange(nextStatus: StoreStatus) {
+    const token = getToken();
+    if (!token) return;
+    setStoreStatus(nextStatus);
+    setUpdatingStatus(true);
+    try {
+      const current = loadStoreSettings();
+      await saveStoreSettingsToDB(token, { ...current, storeStatus: nextStatus });
+      toast.success(
+        nextStatus === 'open'
+          ? 'Store is now OPEN and accepting orders'
+          : 'Live Store Status updated on public menu'
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update store status');
+      setStoreStatus(loadStoreSettings().storeStatus || 'open');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
 
   function handleLogout() {
     removeToken();
@@ -357,6 +389,56 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         <div className="my-3 border-t border-slate-100" />
+
+        {/* Quick Live Store Status & WhatsApp Share Box */}
+        <div className="px-2 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-2 mb-2">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+              <Radio
+                size={11}
+                className={storeStatus === 'open' ? 'text-emerald-600' : 'text-rose-600'}
+              />
+              Live Status
+            </span>
+            <span
+              className={clsx(
+                'w-2 h-2 rounded-full',
+                storeStatus === 'open' ? 'bg-emerald-500' : 'bg-rose-500 animate-pulse'
+              )}
+            />
+          </div>
+          <select
+            value={storeStatus}
+            disabled={updatingStatus}
+            onChange={(e) => handleQuickStatusChange(e.target.value as StoreStatus)}
+            aria-label="Live Store Status"
+            className={clsx(
+              'w-full px-2 py-1.5 text-[11px] font-bold rounded-lg border focus:outline-none focus:ring-2 transition',
+              storeStatus === 'open'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800 focus:ring-emerald-400'
+                : 'bg-rose-50 border-rose-200 text-rose-700 focus:ring-rose-400'
+            )}
+          >
+            <option value="open">Open (Live)</option>
+            <option value="closed_today">Closed Today</option>
+            <option value="temp_closed">Temp. Closed</option>
+            <option value="staff_issue">Staff Issue</option>
+            <option value="high_demand">High Demand</option>
+            <option value="holiday">Holiday</option>
+          </select>
+
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(
+              `Check out ${brandName}'s digital menu & order directly on WhatsApp: ${publicMenuUrl}`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white text-[11px] font-bold shadow-xs transition"
+          >
+            <MessageCircle size={12} />
+            Share Menu (WA)
+          </a>
+        </div>
 
         {BOTTOM_ITEMS.map(({ label, href, icon: Icon }) => {
           const active = pathname === href;

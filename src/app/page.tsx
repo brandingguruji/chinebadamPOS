@@ -18,6 +18,7 @@ import {
   Clock,
   ExternalLink,
   Flame,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface PublicStore {
@@ -27,6 +28,8 @@ interface PublicStore {
   phone: string;
   whatsappLink: string;
   openingHours?: string;
+  storeStatus?: string;
+  storeStatusNote?: string;
   availableOnZomato?: boolean;
   zomatoLink?: string;
   availableOnSwiggy?: boolean;
@@ -53,6 +56,42 @@ interface PublicDish {
 }
 
 type CartItem = { dish: PublicDish; quantity: number };
+
+const STORE_STATUS_BANNERS: Record<
+  string,
+  { title: string; subtitle: string; bg: string; badge: string }
+> = {
+  closed_today: {
+    title: 'Closed Today',
+    subtitle: 'We are closed for the rest of the day. You can still browse our menu!',
+    bg: 'bg-rose-600 text-white',
+    badge: 'CLOSED TODAY',
+  },
+  temp_closed: {
+    title: 'Temporarily Closed',
+    subtitle: 'We are temporarily not accepting orders right now. Please check back soon.',
+    bg: 'bg-rose-600 text-white',
+    badge: 'TEMPORARILY CLOSED',
+  },
+  staff_issue: {
+    title: 'Temporarily Unavailable (Staff Shortage)',
+    subtitle: 'Sorry for the inconvenience! Online orders are paused due to a staff issue.',
+    bg: 'bg-amber-600 text-white',
+    badge: 'PAUSED',
+  },
+  high_demand: {
+    title: 'Not Accepting Orders — Kitchen Busy',
+    subtitle: 'High demand right now! We will resume taking orders shortly.',
+    bg: 'bg-amber-600 text-white',
+    badge: 'HIGH DEMAND',
+  },
+  holiday: {
+    title: 'Closed for Holiday',
+    subtitle: 'We are closed today for a holiday. See you soon!',
+    bg: 'bg-rose-600 text-white',
+    badge: 'HOLIDAY',
+  },
+};
 
 const HERO_TAGLINES = [
   { prefix: 'Oh so', word: 'Juicy!', color: 'text-amber-300' },
@@ -282,6 +321,11 @@ export default function PublicMenuPage() {
   const activeTagline = HERO_TAGLINES[taglineIdx];
   const hasDeliveryPlatforms =
     store.availableOnZomato || store.availableOnSwiggy || store.availableOnOwnlly;
+  const statusKey = store.storeStatus && store.storeStatus !== 'open' ? store.storeStatus : null;
+  const statusBanner = statusKey
+    ? STORE_STATUS_BANNERS[statusKey] || STORE_STATUS_BANNERS.temp_closed
+    : null;
+  const isStoreClosed = Boolean(statusBanner);
 
   const CartPanelContent = (
     <div className="flex flex-col h-full">
@@ -408,14 +452,21 @@ export default function PublicMenuPage() {
           <span className="text-lg font-extrabold text-slate-900">₹{subtotal.toFixed(0)}</span>
         </div>
 
+        {isStoreClosed && statusBanner && (
+          <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center gap-2">
+            <AlertTriangle size={14} className="flex-shrink-0" />
+            <span>{statusBanner.title} — Ordering is currently paused.</span>
+          </div>
+        )}
+
         <button
           type="button"
-          disabled={cart.length === 0}
+          disabled={cart.length === 0 || isStoreClosed}
           onClick={handleSendWhatsApp}
           className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] disabled:bg-slate-300 text-white text-sm font-extrabold shadow-md transition active:scale-[0.99]"
         >
           <MessageCircle size={18} />
-          Send Order on WhatsApp
+          {isStoreClosed ? 'Currently Not Accepting Orders' : 'Send Order on WhatsApp'}
         </button>
       </div>
     </div>
@@ -423,6 +474,28 @@ export default function PublicMenuPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FFFDF7] text-slate-900">
+      {/* ── Swiggy / Zomato Style Live Store Status Alert Banner ── */}
+      {isStoreClosed && statusBanner && (
+        <div className={clsx('sticky top-0 z-40 shadow-md', statusBanner.bg)}>
+          <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-center gap-3 text-center sm:text-left">
+            <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+              <AlertTriangle size={17} className="text-white" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span className="text-[10px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full bg-black/25">
+                  {statusBanner.badge}
+                </span>
+                <span className="text-xs sm:text-sm font-extrabold">{statusBanner.title}</span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-white/90 mt-0.5">
+                {store.storeStatusNote?.trim() || statusBanner.subtitle}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Animated Sunburst Hero Banner with Floating Food & Centered Logo ── */}
       <header className="relative overflow-hidden bg-gradient-to-br from-[#14532d] via-[#15803d] to-[#0f766e] text-white">
         {/* Rotating Sunburst Rays */}
@@ -773,11 +846,12 @@ export default function PublicMenuPage() {
                             {qty === 0 ? (
                               <button
                                 type="button"
+                                disabled={isStoreClosed}
                                 onClick={() => addItem(dish)}
-                                className="w-full py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-600 text-xs font-extrabold shadow-sm transition active:scale-95 flex items-center justify-center gap-1"
+                                className="w-full py-1.5 rounded-xl bg-white hover:bg-emerald-50 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-300 text-emerald-700 border-2 border-emerald-600 text-xs font-extrabold shadow-sm transition active:scale-95 flex items-center justify-center gap-1"
                               >
-                                ADD
-                                <Plus size={12} />
+                                {isStoreClosed ? 'CLOSED' : 'ADD'}
+                                {!isStoreClosed && <Plus size={12} />}
                               </button>
                             ) : (
                               <div className="w-full py-1 px-1.5 rounded-xl bg-emerald-600 text-white shadow-sm flex items-center justify-between">

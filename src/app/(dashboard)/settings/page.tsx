@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Copy,
   Clock,
+  AlertTriangle,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
 import { getToken, setToken } from '@/lib/auth';
@@ -26,6 +27,7 @@ import {
   uploadStoreLogo,
   resolvePublicMenuUrl,
   type StoreType,
+  type StoreStatus,
 } from '@/lib/settings';
 import clsx from 'clsx';
 
@@ -36,6 +38,8 @@ export default function SettingsPage() {
   const [phone, setPhone] = useState('');
   const [whatsappLink, setWhatsappLink] = useState('');
   const [openingHours, setOpeningHours] = useState('');
+  const [storeStatus, setStoreStatus] = useState<StoreStatus>('open');
+  const [storeStatusNote, setStoreStatusNote] = useState('');
   const [availableOnZomato, setAvailableOnZomato] = useState(false);
   const [zomatoLink, setZomatoLink] = useState('');
   const [availableOnSwiggy, setAvailableOnSwiggy] = useState(false);
@@ -78,6 +82,8 @@ export default function SettingsPage() {
       setWhatsappLink(s.whatsappLink || '');
       setPublicUrl(s.publicUrl || 'https://chinebadam-pos.vercel.app');
       setOpeningHours(s.openingHours || '');
+      setStoreStatus(s.storeStatus || 'open');
+      setStoreStatusNote(s.storeStatusNote || '');
       setAvailableOnZomato(Boolean(s.availableOnZomato));
       setZomatoLink(s.zomatoLink || '');
       setAvailableOnSwiggy(Boolean(s.availableOnSwiggy));
@@ -172,6 +178,8 @@ export default function SettingsPage() {
         whatsappLink: whatsappLink.trim(),
         publicUrl: publicUrl.trim(),
         openingHours: openingHours.trim(),
+        storeStatus,
+        storeStatusNote: storeStatusNote.trim(),
         availableOnZomato,
         zomatoLink: zomatoLink.trim(),
         availableOnSwiggy,
@@ -420,6 +428,62 @@ export default function SettingsPage() {
             />
             <p className="text-[11px] text-slate-400 mt-1">
               Used on your public digital menu when customers click &quot;Send Order on WhatsApp&quot;. Falls back to Store Phone if empty.
+            </p>
+          </div>
+
+          {/* Live Store Availability Status (Swiggy / Zomato Style Alert) */}
+          <div
+            className={clsx(
+              'p-3.5 rounded-xl border space-y-2.5 transition',
+              storeStatus === 'open'
+                ? 'bg-emerald-50/60 border-emerald-200/80'
+                : 'bg-rose-50/70 border-rose-200'
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <AlertTriangle
+                  size={14}
+                  className={storeStatus === 'open' ? 'text-emerald-600' : 'text-rose-600'}
+                />
+                Live Store Status (Public Menu Alert)
+              </label>
+              <span
+                className={clsx(
+                  'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full',
+                  storeStatus === 'open'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-rose-100 text-rose-700'
+                )}
+              >
+                {storeStatus === 'open' ? 'Accepting Orders' : 'Orders Paused'}
+              </span>
+            </div>
+
+            <select
+              value={storeStatus}
+              onChange={(e) => setStoreStatus(e.target.value as StoreStatus)}
+              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium text-slate-800"
+            >
+              <option value="open">Open — Accepting Orders Normally</option>
+              <option value="closed_today">Closed Today</option>
+              <option value="temp_closed">Temporarily Closed</option>
+              <option value="staff_issue">Closed — Staff Issue</option>
+              <option value="high_demand">Paused — High Demand / Kitchen Busy</option>
+              <option value="holiday">Closed — Holiday / Festival</option>
+            </select>
+
+            {storeStatus !== 'open' && (
+              <input
+                type="text"
+                value={storeStatusNote}
+                onChange={(e) => setStoreStatusNote(e.target.value)}
+                placeholder="Optional note (e.g. Will reopen tomorrow at 11 AM)"
+                className="w-full px-3.5 py-2 text-xs bg-white border border-rose-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-400"
+              />
+            )}
+            <p className="text-[11px] text-slate-500">
+              When not Open, a prominent Swiggy/Zomato-style alert banner appears on your public menu and ordering is temporarily paused.
             </p>
           </div>
 

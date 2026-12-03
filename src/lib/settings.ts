@@ -1,6 +1,7 @@
 export const SETTINGS_KEY = 'chinebadam_pos_settings';
 
 export type StoreType = 'small' | 'medium' | 'big';
+export type StoreStatus = 'open' | 'closed_today' | 'temp_closed' | 'staff_issue' | 'high_demand' | 'holiday';
 
 export interface StoreSettings {
   name: string;
@@ -10,6 +11,8 @@ export interface StoreSettings {
   whatsappLink: string;
   publicUrl: string;
   openingHours: string;
+  storeStatus: StoreStatus;
+  storeStatusNote: string;
   availableOnZomato: boolean;
   zomatoLink: string;
   availableOnSwiggy: boolean;
@@ -33,6 +36,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   whatsappLink: '',
   publicUrl: 'https://chinebadam-pos.vercel.app',
   openingHours: '',
+  storeStatus: 'open',
+  storeStatusNote: '',
   availableOnZomato: false,
   zomatoLink: '',
   availableOnSwiggy: false,
@@ -58,6 +63,16 @@ function normalizeSettings(raw: Partial<StoreSettings> | null | undefined): Stor
     ...DEFAULT_SETTINGS,
     ...raw,
     storeType: validType,
+    storeStatus:
+      raw.storeStatus === 'open' ||
+      raw.storeStatus === 'closed_today' ||
+      raw.storeStatus === 'temp_closed' ||
+      raw.storeStatus === 'staff_issue' ||
+      raw.storeStatus === 'high_demand' ||
+      raw.storeStatus === 'holiday'
+        ? raw.storeStatus
+        : 'open',
+    storeStatusNote: String(raw.storeStatusNote ?? ''),
     gstEnabled: raw.gstEnabled !== undefined ? Boolean(raw.gstEnabled) : DEFAULT_SETTINGS.gstEnabled,
     showFssaiOnBill: raw.showFssaiOnBill !== undefined ? Boolean(raw.showFssaiOnBill) : DEFAULT_SETTINGS.showFssaiOnBill,
     taxRate: raw.taxRate !== undefined ? Number(raw.taxRate) : DEFAULT_SETTINGS.taxRate,

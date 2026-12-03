@@ -158,6 +158,8 @@ const StoreSettingsSchema = new Schema(
     whatsappLink: { type: String, default: '' },
     publicUrl: { type: String, default: 'https://chinebadam-pos.vercel.app' },
     openingHours: { type: String, default: '' },
+    storeStatus: { type: String, default: 'open' },
+    storeStatusNote: { type: String, default: '' },
     availableOnZomato: { type: Boolean, default: false },
     zomatoLink: { type: String, default: '' },
     availableOnSwiggy: { type: Boolean, default: false },

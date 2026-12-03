@@ -52,6 +52,8 @@ export async function GET() {
       phone: settingsDoc?.phone ?? '',
       whatsappLink: settingsDoc?.whatsappLink ?? '',
       openingHours: settingsDoc?.openingHours ?? '',
+      storeStatus: settingsDoc?.storeStatus ?? 'open',
+      storeStatusNote: settingsDoc?.storeStatusNote ?? '',
       availableOnZomato: Boolean(settingsDoc?.availableOnZomato),
       zomatoLink: settingsDoc?.zomatoLink ?? '',
       availableOnSwiggy: Boolean(settingsDoc?.availableOnSwiggy),
