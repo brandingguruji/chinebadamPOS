@@ -19,6 +19,7 @@ import {
   ExternalLink,
   Flame,
   AlertTriangle,
+  Star,
 } from 'lucide-react';
 
 interface PublicStore {
@@ -27,6 +28,9 @@ interface PublicStore {
   address: string;
   phone: string;
   whatsappLink: string;
+  googleReviewLink?: string;
+  googleRating?: string;
+  googleReviewCount?: string;
   openingHours?: string;
   storeStatus?: string;
   storeStatusNote?: string;
@@ -477,21 +481,16 @@ export default function PublicMenuPage() {
       {/* ── Swiggy / Zomato Style Live Store Status Alert Banner ── */}
       {isStoreClosed && statusBanner && (
         <div className={clsx('sticky top-0 z-40 shadow-md', statusBanner.bg)}>
-          <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-center gap-3 text-center sm:text-left">
-            <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
-              <AlertTriangle size={17} className="text-white" />
+          <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-col items-center justify-center text-center gap-1">
+            <div className="inline-flex items-center justify-center gap-1.5 px-3 py-0.5 rounded-full bg-black/25">
+              <AlertTriangle size={13} className="text-white flex-shrink-0" />
+              <span className="text-[11px] sm:text-xs font-black tracking-wider uppercase">
+                {statusBanner.title}
+              </span>
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <span className="text-[10px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full bg-black/25">
-                  {statusBanner.badge}
-                </span>
-                <span className="text-xs sm:text-sm font-extrabold">{statusBanner.title}</span>
-              </div>
-              <p className="text-[11px] sm:text-xs text-white/90 mt-0.5">
-                {store.storeStatusNote?.trim() || statusBanner.subtitle}
-              </p>
-            </div>
+            <p className="text-[11px] sm:text-xs text-white/95 leading-snug max-w-xl">
+              {store.storeStatusNote?.trim() || statusBanner.subtitle}
+            </p>
           </div>
         </div>
       )}
@@ -580,10 +579,11 @@ export default function PublicMenuPage() {
 
             {/* Also Available On Pills (Zomato / Swiggy / Ownlly) */}
             {hasDeliveryPlatforms && (
-              <div className="flex flex-wrap items-center justify-center gap-2 mt-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100/90">
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-2 mt-3.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100/90 whitespace-nowrap">
                   We are also available on:
                 </span>
+                <div className="flex flex-wrap items-center justify-center gap-2">
                 {store.availableOnZomato &&
                   (store.zomatoLink ? (
                     <a
@@ -632,6 +632,7 @@ export default function PublicMenuPage() {
                       Ownlly
                     </span>
                   ))}
+                </div>
               </div>
             )}
 
@@ -893,9 +894,9 @@ export default function PublicMenuPage() {
 
       {/* ── Vibrant Footer with Delivery Partners & Store Info ── */}
       <footer className="mt-10 bg-gradient-to-br from-[#0f2e22] via-[#134e4a] to-[#0f172a] text-white pb-24 lg:pb-8">
-        <div className="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-          {/* Brand Column */}
-          <div className="flex items-start gap-3.5">
+        <div className="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
+          {/* Brand Column (Centered on Mobile, Left on Desktop) */}
+          <div className="flex flex-col md:flex-row items-center md:items-start text-center md:text-left gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-md">
               {store.logo ? (
                 <img src={store.logo} alt={store.name} className="w-full h-full object-contain" />
@@ -909,7 +910,7 @@ export default function PublicMenuPage() {
                 <p className="text-xs text-emerald-100/80 mt-1 leading-relaxed">{store.address}</p>
               )}
               {store.openingHours && (
-                <div className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 mt-1.5">
+                <div className="inline-flex items-center justify-center md:justify-start gap-1 text-xs font-semibold text-amber-300 mt-1.5">
                   <Clock size={12} />
                   {store.openingHours}
                 </div>
@@ -917,13 +918,13 @@ export default function PublicMenuPage() {
             </div>
           </div>
 
-          {/* Delivery Partners Column */}
-          <div className="space-y-2.5">
+          {/* Delivery Partners Column (Always Centered on Mobile & Desktop) */}
+          <div className="flex flex-col items-center text-center space-y-2.5">
             <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
               We Are Also Available On
             </div>
             {hasDeliveryPlatforms ? (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 {store.availableOnZomato && (
                   <a
                     href={store.zomatoLink || '#'}
@@ -968,19 +969,19 @@ export default function PublicMenuPage() {
             )}
           </div>
 
-          {/* Direct Contact Column */}
-          <div className="space-y-2.5">
+          {/* Direct Contact & Google Review Column (Centered on Mobile, Right on Desktop) */}
+          <div className="flex flex-col items-center md:items-end text-center md:text-right space-y-3">
             <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
-              Quick Contact
+              Quick Contact &amp; Reviews
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-2">
               {store.phone && (
                 <a
                   href={`tel:${store.phone}`}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition"
                 >
                   <Phone size={13} />
-                  Call {store.phone}
+                  <span>{store.phone}</span>
                 </a>
               )}
               {(store.whatsappLink || store.phone) && (
@@ -988,18 +989,57 @@ export default function PublicMenuPage() {
                   href={buildWhatsAppUrl(store.whatsappLink, store.phone, `Hi ${store.name}, I would like to order!`) || '#'}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-xs font-extrabold text-white shadow-sm transition"
+                  aria-label="Chat on WhatsApp"
+                  title="Chat on WhatsApp"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-sm transition active:scale-95 flex-shrink-0"
                 >
-                  <MessageCircle size={14} />
-                  WhatsApp Us
+                  <svg
+                    viewBox="0 0 32 32"
+                    className="w-5 h-5 fill-current"
+                    aria-hidden="true"
+                  >
+                    <path d="M16.002 3.2c-7.058 0-12.8 5.742-12.8 12.8 0 2.255.59 4.456 1.71 6.395L3.2 28.8l6.588-1.728a12.74 12.74 0 0 0 6.214 1.608h.005c7.056 0 12.793-5.742 12.793-12.8 0-3.418-1.331-6.632-3.749-9.051A12.717 12.717 0 0 0 16.002 3.2zm0 23.314h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-3.91 1.026 1.044-3.812-.252-.402a10.558 10.558 0 0 1-1.622-5.616c0-5.862 4.77-10.632 10.637-10.632 2.84 0 5.51 1.107 7.517 3.116a10.562 10.562 0 0 1 3.112 7.517c0 5.863-4.77 10.633-10.63 10.633zm5.832-7.963c-.32-.16-1.89-.933-2.183-1.04-.293-.106-.506-.16-.72.16-.213.32-.826 1.04-1.013 1.253-.187.213-.373.24-.693.08-.32-.16-1.35-.498-2.572-1.588-.951-.848-1.593-1.895-1.78-2.215-.186-.32-.02-.493.14-.652.144-.143.32-.373.48-.56.16-.187.213-.32.32-.533.106-.213.053-.4-.027-.56-.08-.16-.72-1.733-.986-2.373-.26-.624-.524-.54-.72-.55l-.613-.011c-.213 0-.56.08-.853.4-.293.32-1.12 1.093-1.12 2.666 0 1.573 1.146 3.093 1.306 3.306.16.213 2.256 3.445 5.466 4.83.763.33 1.36.526 1.824.674.766.244 1.464.21 2.015.127.615-.092 1.89-.773 2.157-1.52.266-.747.266-1.387.186-1.52-.08-.133-.293-.213-.613-.373z" />
+                  </svg>
                 </a>
               )}
             </div>
+
+            {store.googleReviewLink && (
+              <a
+                href={store.googleReviewLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex flex-col items-start text-left gap-1 px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 shadow-md border border-white/80 transition active:scale-[0.98] w-fit max-w-full"
+              >
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 leading-tight">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                  </svg>
+                  <span className="truncate">{store.name}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm font-bold text-slate-700">
+                    {store.googleRating || '4.8'}
+                  </span>
+                  <div className="flex items-center gap-0.5" aria-label="Google Rating">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <Star key={i} size={14} className="fill-[#FABB05] text-[#FABB05]" />
+                    ))}
+                  </div>
+                  <span className="text-sm font-medium text-slate-500">
+                    ({store.googleReviewCount || '19'})
+                  </span>
+                </div>
+              </a>
+            )}
           </div>
         </div>
 
         <div className="border-t border-white/10">
-          <div className="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-100/70">
+          <div className="max-w-6xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row items-center justify-between text-center sm:text-left gap-1.5 text-[11px] text-emerald-100/70">
             <span>© {new Date().getFullYear()} {store.name}. All rights reserved.</span>
             <span>Freshly prepared · Order directly on WhatsApp</span>
           </div>

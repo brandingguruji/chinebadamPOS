@@ -16,6 +16,7 @@ import {
   Copy,
   Clock,
   AlertTriangle,
+  Star,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
 import { getToken, setToken } from '@/lib/auth';
@@ -37,6 +38,9 @@ export default function SettingsPage() {
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [whatsappLink, setWhatsappLink] = useState('');
+  const [googleReviewLink, setGoogleReviewLink] = useState('');
+  const [googleRating, setGoogleRating] = useState('4.8');
+  const [googleReviewCount, setGoogleReviewCount] = useState('19');
   const [openingHours, setOpeningHours] = useState('');
   const [storeStatus, setStoreStatus] = useState<StoreStatus>('open');
   const [storeStatusNote, setStoreStatusNote] = useState('');
@@ -80,6 +84,9 @@ export default function SettingsPage() {
       setAddress(s.address);
       setPhone(s.phone);
       setWhatsappLink(s.whatsappLink || '');
+      setGoogleReviewLink(s.googleReviewLink || '');
+      setGoogleRating(s.googleRating || '4.8');
+      setGoogleReviewCount(s.googleReviewCount || '19');
       setPublicUrl(s.publicUrl || 'https://chinebadam-pos.vercel.app');
       setOpeningHours(s.openingHours || '');
       setStoreStatus(s.storeStatus || 'open');
@@ -176,6 +183,9 @@ export default function SettingsPage() {
         address: address.trim(),
         phone: phone.trim(),
         whatsappLink: whatsappLink.trim(),
+        googleReviewLink: googleReviewLink.trim(),
+        googleRating: googleRating.trim() || '4.8',
+        googleReviewCount: googleReviewCount.trim() || '19',
         publicUrl: publicUrl.trim(),
         openingHours: openingHours.trim(),
         storeStatus,
@@ -484,6 +494,52 @@ export default function SettingsPage() {
             )}
             <p className="text-[11px] text-slate-500">
               When not Open, a prominent Swiggy/Zomato-style alert banner appears on your public menu and ordering is temporarily paused.
+            </p>
+          </div>
+
+          {/* Google Review Link, Rating & Count */}
+          <div className="space-y-2.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
+                <Star size={13} className="text-amber-500 fill-amber-400" />
+                Google Review Link (optional)
+              </label>
+              <input
+                type="url"
+                value={googleReviewLink}
+                onChange={(e) => setGoogleReviewLink(e.target.value)}
+                placeholder="https://g.page/r/.../review"
+                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Google Rating
+                </label>
+                <input
+                  type="text"
+                  value={googleRating}
+                  onChange={(e) => setGoogleRating(e.target.value)}
+                  placeholder="4.8"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Total Reviews
+                </label>
+                <input
+                  type="text"
+                  value={googleReviewCount}
+                  onChange={(e) => setGoogleReviewCount(e.target.value)}
+                  placeholder="19"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Displays a Google rating badge (e.g. 4.8 ★★★★★ (19)) in your public menu footer.
             </p>
           </div>
 

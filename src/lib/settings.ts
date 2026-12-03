@@ -9,6 +9,9 @@ export interface StoreSettings {
   address: string;
   phone: string;
   whatsappLink: string;
+  googleReviewLink: string;
+  googleRating: string;
+  googleReviewCount: string;
   publicUrl: string;
   openingHours: string;
   storeStatus: StoreStatus;
@@ -34,6 +37,9 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   address: '',
   phone: '',
   whatsappLink: '',
+  googleReviewLink: '',
+  googleRating: '4.8',
+  googleReviewCount: '19',
   publicUrl: 'https://chinebadam-pos.vercel.app',
   openingHours: '',
   storeStatus: 'open',
