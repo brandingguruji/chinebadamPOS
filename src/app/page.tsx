@@ -20,7 +20,18 @@ import {
   Flame,
   AlertTriangle,
   Star,
+  Tag,
+  Sparkles,
 } from 'lucide-react';
+
+interface PublicOffer {
+  id: string;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  code?: string;
+  active?: boolean;
+}
 
 interface PublicStore {
   name: string;
@@ -42,6 +53,7 @@ interface PublicStore {
   ownllyLink?: string;
   taxRate: number;
   currency: string;
+  offers?: PublicOffer[];
 }
 
 interface PublicCategory {
@@ -96,6 +108,16 @@ const STORE_STATUS_BANNERS: Record<
     badge: 'HOLIDAY',
   },
 };
+
+function ZomatoLogo() {
+  return (
+    <img
+      src="/logos/zomato.svg"
+      alt="Zomato"
+      className="h-4 w-auto object-contain block"
+    />
+  );
+}
 
 const HERO_TAGLINES = [
   { prefix: 'Oh so', word: 'Juicy!', color: 'text-amber-300' },
@@ -185,6 +207,29 @@ export default function PublicMenuPage() {
       setTaglineIdx((prev) => (prev + 1) % HERO_TAGLINES.length);
     }, 2800);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    // Track external site visit once per browser session per day in MongoDB analytics
+    try {
+      let vid = localStorage.getItem('cb_visitor_id');
+      if (!vid) {
+        vid = `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        localStorage.setItem('cb_visitor_id', vid);
+      }
+      const d = new Date();
+      const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const sessionFlag = `cb_visit_${todayKey}`;
+      if (!sessionStorage.getItem(sessionFlag)) {
+        sessionStorage.setItem(sessionFlag, '1');
+        fetch('/api/public/analytics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({ type: 'visit', visitorId: vid, date: todayKey, path: '/' }),
+        }).catch(() => {});
+      }
+    } catch {}
   }, []);
 
   useEffect(() => {
@@ -279,6 +324,7 @@ export default function PublicMenuPage() {
       headers: { 'Content-Type': 'application/json' },
       keepalive: true,
       body: JSON.stringify({
+        visitorId: typeof window !== 'undefined' ? localStorage.getItem('cb_visitor_id') || '' : '',
         customerName: customerName.trim() || 'Online Customer',
         phone: customerPhone.trim(),
         orderType,
@@ -330,6 +376,9 @@ export default function PublicMenuPage() {
     ? STORE_STATUS_BANNERS[statusKey] || STORE_STATUS_BANNERS.temp_closed
     : null;
   const isStoreClosed = Boolean(statusBanner);
+  const activeOffers = (store.offers || []).filter((o) => o && o.active !== false && o.title);
+  const leftOffers = activeOffers.filter((_, i) => i % 2 === 0);
+  const rightOffers = activeOffers.filter((_, i) => i % 2 === 1);
 
   const CartPanelContent = (
     <div className="flex flex-col h-full">
@@ -592,12 +641,12 @@ export default function PublicMenuPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#E23744] hover:bg-[#c82b37] text-white text-xs font-extrabold shadow-sm transition"
                     >
-                      Zomato
+                      <ZomatoLogo />
                       <ExternalLink size={11} />
                     </a>
                   ) : (
                     <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#E23744] text-white text-xs font-extrabold shadow-sm">
-                      Zomato
+                      <ZomatoLogo />
                     </span>
                   ))}
                 {store.availableOnSwiggy &&
@@ -661,8 +710,73 @@ export default function PublicMenuPage() {
         </div>
       </header>
 
-      {/* ── Main Content (Web 2-Column with Sticky Cart, Mobile 1-Column) ── */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 flex flex-col lg:flex-row gap-6 items-start">
+      {/* ── Mobile / Tablet Special Offers Strip (hidden on xl+ where side panels show) ── */}
+      {activeOffers.length > 0 && (
+        <div className="xl:hidden max-w-6xl w-full mx-auto px-4 pt-5">
+          <div className="flex items-center gap-1.5 mb-2.5">
+            <Sparkles size={15} className="text-amber-500" />
+            <span className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
+              Special Offers
+            </span>
+          </div>
+          <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
+            {activeOffers.map((offer) => (
+              <div
+                key={offer.id}
+                className="flex-shrink-0 w-64 rounded-2xl p-3.5 bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white shadow-md space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/25">
+                    {offer.badge || 'OFFER'}
+                  </span>
+                  {offer.code && (
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-white/20 border border-dashed border-white/60">
+                      {offer.code}
+                    </span>
+                  )}
+                </div>
+                <div className="text-sm font-extrabold leading-snug">{offer.title}</div>
+                {offer.subtitle && (
+                  <p className="text-[11px] text-white/90 leading-snug">{offer.subtitle}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── Outer Layout: Left Offer Rail + Center Menu/Cart + Right Offer Rail ── */}
+      <div className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-4 py-6 flex items-start justify-center gap-5">
+        {/* Desktop Left Side Offer Rail */}
+        {leftOffers.length > 0 && (
+          <aside className="hidden xl:flex flex-col gap-4 w-56 flex-shrink-0 sticky top-6">
+            {leftOffers.map((offer) => (
+              <div
+                key={offer.id}
+                className="rounded-3xl p-4 bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white shadow-lg border border-amber-300/40 space-y-2"
+              >
+                <div className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/25">
+                  <Tag size={10} />
+                  {offer.badge || 'OFFER'}
+                </div>
+                <div className="text-base font-black leading-snug">{offer.title}</div>
+                {offer.subtitle && (
+                  <p className="text-xs text-white/90 leading-relaxed">{offer.subtitle}</p>
+                )}
+                {offer.code && (
+                  <div className="pt-1">
+                    <span className="inline-block text-[11px] font-extrabold tracking-wider px-2.5 py-1 rounded-lg bg-white/20 border border-dashed border-white/70">
+                      CODE: {offer.code}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </aside>
+        )}
+
+        {/* ── Main Content (Web 2-Column with Sticky Cart, Mobile 1-Column) ── */}
+        <main className="flex-1 max-w-6xl w-full flex flex-col lg:flex-row gap-6 items-start min-w-0">
         <div className="flex-1 w-full min-w-0">
           {!showingDishes ? (
             /* ── STEP 1: Colorful Categories Grid ── */
@@ -890,7 +1004,36 @@ export default function PublicMenuPage() {
         <aside className="hidden lg:flex lg:flex-col w-96 flex-shrink-0 bg-white rounded-3xl border border-amber-200/70 shadow-md sticky top-6 overflow-hidden max-h-[calc(100dvh-3rem)]">
           {CartPanelContent}
         </aside>
-      </main>
+        </main>
+
+        {/* Desktop Right Side Offer Rail */}
+        {rightOffers.length > 0 && (
+          <aside className="hidden xl:flex flex-col gap-4 w-56 flex-shrink-0 sticky top-6">
+            {rightOffers.map((offer) => (
+              <div
+                key={offer.id}
+                className="rounded-3xl p-4 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-lg border border-teal-300/40 space-y-2"
+              >
+                <div className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/25">
+                  <Tag size={10} />
+                  {offer.badge || 'OFFER'}
+                </div>
+                <div className="text-base font-black leading-snug">{offer.title}</div>
+                {offer.subtitle && (
+                  <p className="text-xs text-white/90 leading-relaxed">{offer.subtitle}</p>
+                )}
+                {offer.code && (
+                  <div className="pt-1">
+                    <span className="inline-block text-[11px] font-extrabold tracking-wider px-2.5 py-1 rounded-lg bg-white/20 border border-dashed border-white/70">
+                      CODE: {offer.code}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </aside>
+        )}
+      </div>
 
       {/* ── Vibrant Footer with Delivery Partners & Store Info ── */}
       <footer className="mt-10 bg-gradient-to-br from-[#0f2e22] via-[#134e4a] to-[#0f172a] text-white pb-24 lg:pb-8">
@@ -933,7 +1076,7 @@ export default function PublicMenuPage() {
                     onClick={(e) => !store.zomatoLink && e.preventDefault()}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E23744] hover:bg-[#c82b37] text-white text-xs font-extrabold shadow-sm transition"
                   >
-                    Zomato
+                    <ZomatoLogo />
                     {store.zomatoLink && <ExternalLink size={12} />}
                   </a>
                 )}
@@ -989,6 +1132,17 @@ export default function PublicMenuPage() {
                   href={buildWhatsAppUrl(store.whatsappLink, store.phone, `Hi ${store.name}, I would like to order!`) || '#'}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => {
+                    try {
+                      const vid = localStorage.getItem('cb_visitor_id') || '';
+                      fetch('/api/public/analytics', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        keepalive: true,
+                        body: JSON.stringify({ type: 'whatsapp_query', visitorId: vid, path: '/footer-whatsapp' }),
+                      }).catch(() => {});
+                    } catch {}
+                  }}
                   aria-label="Chat on WhatsApp"
                   title="Chat on WhatsApp"
                   className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-sm transition active:scale-95 flex-shrink-0"

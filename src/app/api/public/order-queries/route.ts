@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { serializeDoc } from '@/lib/seed';
-import { OrderQueryModel, DishModel } from '@/lib/models';
+import { OrderQueryModel, DishModel, AnalyticsEventModel } from '@/lib/models';
 
 export async function POST(request: NextRequest) {
   try {
@@ -48,6 +48,21 @@ export async function POST(request: NextRequest) {
       total,
       status: 'Pending',
     });
+
+    const istDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+    await AnalyticsEventModel.create({
+      type: 'whatsapp_query',
+      date: istDate,
+      visitorId: String(body.visitorId ?? '').trim().slice(0, 64),
+      path: '/',
+      meta: { queryNumber, total },
+    }).catch(() => {});
 
     return NextResponse.json(serializeDoc(created), { status: 201 });
   } catch (err) {

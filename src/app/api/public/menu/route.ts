@@ -65,6 +65,9 @@ export async function GET() {
       ownllyLink: settingsDoc?.ownllyLink ?? '',
       taxRate: settingsDoc?.taxRate !== undefined ? Number(settingsDoc.taxRate) : DEFAULT_SETTINGS.taxRate,
       currency: settingsDoc?.currency ?? DEFAULT_SETTINGS.currency,
+      offers: Array.isArray(settingsDoc?.offers)
+        ? settingsDoc.offers.filter((o: { active?: boolean; title?: string }) => o?.active !== false && o?.title)
+        : [],
     };
 
     return NextResponse.json({ store, categories, dishes });

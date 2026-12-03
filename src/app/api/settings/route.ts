@@ -51,6 +51,7 @@ export async function GET() {
         doc.storeType === 'small' || doc.storeType === 'medium' || doc.storeType === 'big'
           ? doc.storeType
           : DEFAULT_SETTINGS.storeType,
+      offers: Array.isArray(doc.offers) ? doc.offers : [],
     });
   } catch (err) {
     console.error('Settings GET error:', err);
@@ -107,6 +108,18 @@ export async function PUT(request: NextRequest) {
       taxRate,
       currency: String(body.currency ?? DEFAULT_SETTINGS.currency).trim() || DEFAULT_SETTINGS.currency,
       storeType,
+      offers: Array.isArray(body.offers)
+        ? body.offers
+            .filter((o: { title?: string }) => String(o?.title ?? '').trim().length > 0)
+            .map((o: { id?: string; title?: string; subtitle?: string; badge?: string; code?: string; active?: boolean }, idx: number) => ({
+              id: String(o.id || `offer_${Date.now()}_${idx}`),
+              title: String(o.title ?? '').trim(),
+              subtitle: String(o.subtitle ?? '').trim(),
+              badge: String(o.badge ?? 'OFFER').trim().toUpperCase() || 'OFFER',
+              code: String(o.code ?? '').trim().toUpperCase(),
+              active: o.active !== false,
+            }))
+        : [],
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -142,6 +155,7 @@ export async function PUT(request: NextRequest) {
       taxRate: Number(saved.taxRate ?? 5),
       currency: saved.currency ?? 'INR (₹)',
       storeType: saved.storeType ?? 'big',
+      offers: Array.isArray(saved.offers) ? saved.offers : [],
     });
   } catch (err) {
     console.error('Settings PUT error:', err);

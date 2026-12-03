@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
-import { OrderModel, TableModel } from '@/lib/models';
+import { OrderModel, TableModel, OrderQueryModel, AnalyticsEventModel } from '@/lib/models';
 import { verifyToken } from '@/lib/jwt';
 
 async function requireAuth(request: NextRequest) {
@@ -11,6 +11,15 @@ async function requireAuth(request: NextRequest) {
   } catch {
     return null;
   }
+}
+
+function getISTDateString(d = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
 }
 
 function buildDateRangeQuery(dateParam: string | null) {
@@ -36,20 +45,76 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const dateParam = searchParams.get('date');
   const orderQuery = buildDateRangeQuery(dateParam);
+  const analyticsFilter = dateParam && dateParam !== 'all' ? { date: dateParam } : {};
 
-  const [orders, tables] = await Promise.all([
-    OrderModel.find(orderQuery),
-    TableModel.find(),
-  ]);
+  // Build last 7 days list (YYYY-MM-DD in IST)
+  const last7Dates: string[] = [];
+  const now = new Date();
+  for (let i = 0; i < 7; i++) {
+    const dt = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+    last7Dates.push(getISTDateString(dt));
+  }
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+  const [orders, tables, analyticsEvents, orderQueries, recentAnalytics, recentOrders, recentQueries] =
+    await Promise.all([
+      OrderModel.find(orderQuery).lean(),
+      TableModel.find().lean(),
+      AnalyticsEventModel.find(analyticsFilter).lean(),
+      OrderQueryModel.find(orderQuery).lean(),
+      AnalyticsEventModel.find({ date: { $in: last7Dates } }).lean(),
+      OrderModel.find({ createdAt: { $gte: sevenDaysAgo } }).lean(),
+      OrderQueryModel.find({ createdAt: { $gte: sevenDaysAgo } }).lean(),
+    ]);
 
   const activeStatuses = ['InKitchen', 'WaitList', 'Ready'];
   const totalOrders = orders.length;
-  const totalRevenue = orders
-    .filter((o) => o.status === 'Served' && o.paymentStatus !== 'Unpaid')
-    .reduce((sum, o) => sum + Number(o.total || o.totalAmount || 0), 0);
+  const paidOrders = orders.filter((o) => o.status === 'Served' && o.paymentStatus !== 'Unpaid');
+  const totalRevenue = paidOrders.reduce(
+    (sum, o) => sum + Number(o.total || o.totalAmount || 0),
+    0
+  );
   const activeOrders = orders.filter((o) => activeStatuses.includes(o.status)).length;
   const totalTables = tables.length;
   const occupiedTables = tables.filter((t) => t.status === 'Occupied').length;
+
+  // Analytics metrics for selected period
+  const visitEvents = analyticsEvents.filter((e) => e.type === 'visit');
+  const waEvents = analyticsEvents.filter((e) => e.type === 'whatsapp_query');
+  const uniqueVisitorSet = new Set(
+    visitEvents.map((e) => String(e.visitorId || '')).filter(Boolean)
+  );
+  const clientVisits = visitEvents.length;
+  const uniqueVisitors = uniqueVisitorSet.size || clientVisits;
+  const whatsappQueries = Math.max(waEvents.length, orderQueries.length);
+  const clientsBought = paidOrders.length;
+
+  // Daily breakdown for last 7 days
+  const dailyAnalytics = last7Dates.map((dayStr) => {
+    const dayVisits = recentAnalytics.filter((e) => e.date === dayStr && e.type === 'visit');
+    const dayUnique = new Set(dayVisits.map((e) => String(e.visitorId || '')).filter(Boolean)).size;
+    const dayWaEvents = recentAnalytics.filter(
+      (e) => e.date === dayStr && e.type === 'whatsapp_query'
+    ).length;
+    const dayQueries = recentQueries.filter(
+      (q) => q.createdAt && getISTDateString(new Date(q.createdAt)) === dayStr
+    ).length;
+    const dayBought = recentOrders.filter(
+      (o) =>
+        o.createdAt &&
+        getISTDateString(new Date(o.createdAt)) === dayStr &&
+        o.status === 'Served' &&
+        o.paymentStatus !== 'Unpaid'
+    ).length;
+
+    return {
+      date: dayStr,
+      visits: dayVisits.length,
+      uniqueVisitors: dayUnique || dayVisits.length,
+      whatsappQueries: Math.max(dayWaEvents, dayQueries),
+      ordersBought: dayBought,
+    };
+  });
 
   return NextResponse.json({
     totalOrders,
@@ -57,6 +122,11 @@ export async function GET(request: NextRequest) {
     activeOrders,
     totalTables,
     occupiedTables,
+    clientVisits,
+    uniqueVisitors,
+    whatsappQueries,
+    clientsBought,
+    dailyAnalytics,
   });
 }
 

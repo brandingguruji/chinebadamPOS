@@ -1,6 +1,15 @@
 export const SETTINGS_KEY = 'chinebadam_pos_settings';
 
 export type StoreType = 'small' | 'medium' | 'big';
+export interface StoreOffer {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  code?: string;
+  active: boolean;
+}
+
 export type StoreStatus = 'open' | 'closed_today' | 'temp_closed' | 'staff_issue' | 'high_demand' | 'holiday';
 
 export interface StoreSettings {
@@ -29,6 +38,7 @@ export interface StoreSettings {
   taxRate: number;
   currency: string;
   storeType: StoreType;
+  offers: StoreOffer[];
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -57,6 +67,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   taxRate: 5,
   currency: 'INR (₹)',
   storeType: 'big',
+  offers: [],
 };
 
 function normalizeSettings(raw: Partial<StoreSettings> | null | undefined): StoreSettings {
@@ -82,6 +93,7 @@ function normalizeSettings(raw: Partial<StoreSettings> | null | undefined): Stor
     gstEnabled: raw.gstEnabled !== undefined ? Boolean(raw.gstEnabled) : DEFAULT_SETTINGS.gstEnabled,
     showFssaiOnBill: raw.showFssaiOnBill !== undefined ? Boolean(raw.showFssaiOnBill) : DEFAULT_SETTINGS.showFssaiOnBill,
     taxRate: raw.taxRate !== undefined ? Number(raw.taxRate) : DEFAULT_SETTINGS.taxRate,
+    offers: Array.isArray(raw.offers) ? raw.offers : [],
   };
 }
 

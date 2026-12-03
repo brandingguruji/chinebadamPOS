@@ -17,6 +17,8 @@ import {
   Clock,
   AlertTriangle,
   Star,
+  Tag,
+  Plus,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
 import { getToken, setToken } from '@/lib/auth';
@@ -29,6 +31,7 @@ import {
   resolvePublicMenuUrl,
   type StoreType,
   type StoreStatus,
+  type StoreOffer,
 } from '@/lib/settings';
 import clsx from 'clsx';
 
@@ -59,6 +62,7 @@ export default function SettingsPage() {
   const [currency, setCurrency] = useState('INR (₹)');
   const [logo, setLogo] = useState<string>('');
   const [storeType, setStoreType] = useState<StoreType>('big');
+  const [offers, setOffers] = useState<StoreOffer[]>([]);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [savingStore, setSavingStore] = useState(false);
   const [storeError, setStoreError] = useState('');
@@ -105,6 +109,7 @@ export default function SettingsPage() {
       setCurrency(s.currency);
       setLogo(s.logo);
       setStoreType(s.storeType);
+      setOffers(Array.isArray(s.offers) ? s.offers : []);
     };
 
     apply(loadStoreSettings());
@@ -204,6 +209,7 @@ export default function SettingsPage() {
         currency,
         logo,
         storeType,
+        offers,
       });
 
       setStoreSaved(true);
@@ -556,6 +562,126 @@ export default function SettingsPage() {
               placeholder="e.g. Open Daily: 11:00 AM – 11:00 PM"
               className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
             />
+          </div>
+
+          {/* Special Offers & Promos (Shown on Public Menu Side Panels & Mobile Strip) */}
+          <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                  <Tag size={13} className="text-amber-600" />
+                  Special Offers (Public Menu)
+                </div>
+                <p className="text-[11px] text-amber-800/80">
+                  Displayed on the left &amp; right side panels on desktop and as a banner strip on mobile.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setOffers((prev) => [
+                    ...prev,
+                    {
+                      id: `offer_${Date.now()}`,
+                      badge: 'HOT OFFER',
+                      title: '',
+                      subtitle: '',
+                      code: '',
+                      active: true,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition flex-shrink-0"
+              >
+                <Plus size={13} />
+                Add Offer
+              </button>
+            </div>
+
+            {offers.length === 0 ? (
+              <div className="text-center py-3 text-xs text-amber-700/70 bg-white/60 rounded-lg border border-dashed border-amber-200">
+                No offers added yet. Click &quot;Add Offer&quot; to promote discounts or combos!
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {offers.map((offer, idx) => (
+                  <div
+                    key={offer.id}
+                    className="p-3 rounded-xl bg-white border border-amber-200/80 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={offer.active}
+                          onChange={(e) =>
+                            setOffers((prev) =>
+                              prev.map((o, i) => (i === idx ? { ...o, active: e.target.checked } : o))
+                            )
+                          }
+                          className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                        />
+                        Active
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setOffers((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 transition"
+                        title="Remove offer"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={offer.badge}
+                        onChange={(e) =>
+                          setOffers((prev) =>
+                            prev.map((o, i) => (i === idx ? { ...o, badge: e.target.value } : o))
+                          )
+                        }
+                        placeholder="Badge (e.g. FLAT 20% OFF)"
+                        className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 font-bold uppercase"
+                      />
+                      <input
+                        type="text"
+                        value={offer.code || ''}
+                        onChange={(e) =>
+                          setOffers((prev) =>
+                            prev.map((o, i) => (i === idx ? { ...o, code: e.target.value } : o))
+                          )
+                        }
+                        placeholder="Coupon / Note (e.g. CB20)"
+                        className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 uppercase"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={offer.title}
+                      onChange={(e) =>
+                        setOffers((prev) =>
+                          prev.map((o, i) => (i === idx ? { ...o, title: e.target.value } : o))
+                        )
+                      }
+                      placeholder="Offer Headline (e.g. Free Cold Drink on orders above ₹299)"
+                      className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 font-semibold"
+                    />
+                    <input
+                      type="text"
+                      value={offer.subtitle}
+                      onChange={(e) =>
+                        setOffers((prev) =>
+                          prev.map((o, i) => (i === idx ? { ...o, subtitle: e.target.value } : o))
+                        )
+                      }
+                      placeholder="Short details (e.g. Valid on WhatsApp direct orders today)"
+                      className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Delivery Platforms: Zomato, Swiggy, Ownlly */}

@@ -27,6 +27,9 @@ import {
   Share2,
   Copy,
   MessageCircle,
+  Eye,
+  TrendingUp,
+  CheckCircle2,
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -448,6 +451,123 @@ export default function DashboardPage() {
                   color="bg-violet-500"
                 />
               </>
+            )}
+          </div>
+
+
+          {/* Website Traffic, WhatsApp Queries & Conversion Analytics */}
+          <div className="mt-6 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-100 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <TrendingUp size={17} />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-800">
+                    Website Visits &amp; Order Analytics ({dateLabel})
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Live tracking from your external digital menu stored in MongoDB
+                  </p>
+                </div>
+              </div>
+              {Number(stats?.clientVisits || 0) > 0 && (
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Conversion:{' '}
+                  {Math.min(
+                    100,
+                    Math.round((Number(stats?.clientsBought || 0) / Number(stats?.clientVisits || 1)) * 100)
+                  )}
+                  %
+                </span>
+              )}
+            </div>
+
+            {/* 3 Analytics KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="rounded-2xl p-4 bg-indigo-50/70 border border-indigo-100 flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center flex-shrink-0">
+                  <Eye size={19} />
+                </div>
+                <div>
+                  <div className="text-2xl font-extrabold text-indigo-900">
+                    {stats?.clientVisits ?? 0}
+                  </div>
+                  <div className="text-xs font-semibold text-indigo-700">Client Visits</div>
+                  <div className="text-[11px] text-indigo-500">
+                    {stats?.uniqueVisitors ?? 0} unique visitors
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl p-4 bg-emerald-50/70 border border-emerald-100 flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#25D366] text-white flex items-center justify-center flex-shrink-0">
+                  <MessageCircle size={19} />
+                </div>
+                <div>
+                  <div className="text-2xl font-extrabold text-emerald-900">
+                    {stats?.whatsappQueries ?? 0}
+                  </div>
+                  <div className="text-xs font-semibold text-emerald-700">WhatsApp Queries</div>
+                  <div className="text-[11px] text-emerald-600">Menu inquiries &amp; WA orders</div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl p-4 bg-teal-50/70 border border-teal-100 flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#0D9488] text-white flex items-center justify-center flex-shrink-0">
+                  <CheckCircle2 size={19} />
+                </div>
+                <div>
+                  <div className="text-2xl font-extrabold text-teal-900">
+                    {stats?.clientsBought ?? 0}
+                  </div>
+                  <div className="text-xs font-semibold text-teal-700">Clients Bought</div>
+                  <div className="text-[11px] text-teal-600">Completed paid orders</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Daily Breakdown Table (Last 7 Days) */}
+            {stats?.dailyAnalytics && stats.dailyAnalytics.length > 0 && (
+              <div className="overflow-x-auto border border-slate-100 rounded-xl">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-100 text-slate-500 uppercase text-[10px]">
+                      <th className="text-left px-4 py-2.5 font-bold">Date (Last 7 Days)</th>
+                      <th className="text-center px-4 py-2.5 font-bold">Visits</th>
+                      <th className="text-center px-4 py-2.5 font-bold">Unique</th>
+                      <th className="text-center px-4 py-2.5 font-bold">WhatsApp Queries</th>
+                      <th className="text-center px-4 py-2.5 font-bold">Orders Bought</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {stats.dailyAnalytics.map((row) => (
+                      <tr key={row.date} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-2.5 font-semibold text-slate-700">
+                          {formatDate(row.date)}
+                          {row.date === today && (
+                            <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-800">
+                              Today
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-center font-bold text-indigo-700">
+                          {row.visits}
+                        </td>
+                        <td className="px-4 py-2.5 text-center text-slate-600">
+                          {row.uniqueVisitors}
+                        </td>
+                        <td className="px-4 py-2.5 text-center font-bold text-emerald-700">
+                          {row.whatsappQueries}
+                        </td>
+                        <td className="px-4 py-2.5 text-center font-bold text-teal-700">
+                          {row.ordersBought}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
 

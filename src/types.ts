@@ -80,12 +80,25 @@ export interface MonthlyReport {
   expenses: Expense[];
 }
 
+export interface DailyAnalyticsRow {
+  date: string;
+  visits: number;
+  uniqueVisitors: number;
+  whatsappQueries: number;
+  ordersBought: number;
+}
+
 export interface DashboardStats {
   totalOrders: number;
   totalRevenue: number;
   activeOrders: number;
   totalTables: number;
   occupiedTables: number;
+  clientVisits?: number;
+  uniqueVisitors?: number;
+  whatsappQueries?: number;
+  clientsBought?: number;
+  dailyAnalytics?: DailyAnalyticsRow[];
 }
 
 export interface Category {

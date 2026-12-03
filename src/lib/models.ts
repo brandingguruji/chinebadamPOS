@@ -176,6 +176,22 @@ const StoreSettingsSchema = new Schema(
     taxRate: { type: Number, default: 5 },
     currency: { type: String, default: 'INR (₹)' },
     storeType: { type: String, enum: ['small', 'medium', 'big'], default: 'big' },
+    offers: {
+      type: [
+        new Schema(
+          {
+            id: { type: String, required: true },
+            title: { type: String, required: true },
+            subtitle: { type: String, default: '' },
+            badge: { type: String, default: 'OFFER' },
+            code: { type: String, default: '' },
+            active: { type: Boolean, default: true },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
   },
   { timestamps: true, strict: false, collection: 'settings' }
 );
@@ -204,3 +220,21 @@ const OrderQuerySchema = new Schema(
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const OrderQueryModel: Model<any> =
   mongoose.models.OrderQuery || mongoose.model('OrderQuery', OrderQuerySchema);
+
+
+const AnalyticsEventSchema = new Schema(
+  {
+    type: { type: String, enum: ['visit', 'whatsapp_query'], required: true },
+    date: { type: String, required: true, index: true }, // YYYY-MM-DD
+    visitorId: { type: String, default: '' },
+    path: { type: String, default: '/' },
+    meta: { type: Schema.Types.Mixed, default: {} },
+  },
+  { timestamps: true, strict: false, collection: 'analytics' }
+);
+
+AnalyticsEventSchema.index({ date: 1, type: 1 });
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const AnalyticsEventModel: Model<any> =
+  mongoose.models.AnalyticsEvent || mongoose.model('AnalyticsEvent', AnalyticsEventSchema);
