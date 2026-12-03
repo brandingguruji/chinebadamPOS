@@ -66,6 +66,7 @@ export default function QuickPOSPage() {
   const [pickupOffset, setPickupOffset] = useState<string>('+30 min');
   // Thermal receipt modal
   const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
+  const [gstEnabled, setGstEnabled] = useState(true);
   const [taxRate, setTaxRate] = useState(5);
   const [storeType, setStoreType] = useState<StoreType>('big');
 
@@ -75,6 +76,7 @@ export default function QuickPOSPage() {
   useEffect(() => {
     const sync = () => {
       const s = loadStoreSettings();
+      setGstEnabled(s.gstEnabled !== false);
       setTaxRate(s.taxRate);
       setStoreType(s.storeType);
       if (s.storeType === 'small') setOrderMode('Take Away');
@@ -150,7 +152,9 @@ export default function QuickPOSPage() {
   }
 
   const subtotal = cart.reduce((s, c) => s + Number(c.dish.price || 0) * c.quantity, 0);
-  const tax = parseFloat(((subtotal * taxRate) / 100).toFixed(2));
+  const isGstActive = gstEnabled && taxRate > 0;
+  const effectiveTaxRate = isGstActive ? taxRate : 0;
+  const tax = isGstActive ? parseFloat(((subtotal * taxRate) / 100).toFixed(2)) : 0;
   const total = parseFloat((subtotal + tax).toFixed(2));
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
 
@@ -181,7 +185,7 @@ export default function QuickPOSPage() {
         unitPrice: Number(c.dish.price || 0),
       })),
       subtotal,
-      taxRate,
+      taxRate: effectiveTaxRate,
       tax,
       total,
     });
@@ -658,10 +662,12 @@ export default function QuickPOSPage() {
               <span>Subtotal</span>
               <span className="font-semibold text-slate-800">₹{subtotal.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between text-slate-500">
-              <span>GST ({taxRate}%)</span>
-              <span className="font-semibold text-slate-800">₹{tax.toFixed(2)}</span>
-            </div>
+            {isGstActive && (
+              <div className="flex justify-between text-slate-500">
+                <span>GST ({taxRate}%)</span>
+                <span className="font-semibold text-slate-800">₹{tax.toFixed(2)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-base font-extrabold text-slate-900 pt-1.5 border-t border-slate-200">
               <span>Total</span>
               <span>₹{total.toFixed(2)}</span>

@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import { serializeDoc } from '@/lib/seed';
 import { BulkOrderModel } from '@/lib/models';
 import { verifyToken } from '@/lib/jwt';
+import { upsertCustomerFromOrder } from '@/lib/customers';
 
 async function requireAuth(request: NextRequest) {
   const authHeader = request.headers.get('Authorization');
@@ -84,6 +85,13 @@ export async function POST(request: NextRequest) {
       status,
       notes,
     });
+
+    await upsertCustomerFromOrder({
+      name: customerName,
+      phone,
+      amount: totalPrice,
+      source: 'Bulk',
+    }).catch((err) => console.error('Customer upsert (bulk) error:', err));
 
     return NextResponse.json(serializeDoc(created), { status: 201 });
   } catch (err) {

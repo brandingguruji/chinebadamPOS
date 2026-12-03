@@ -47,27 +47,27 @@ export async function POST(request: NextRequest) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
 
-    // Try saving into project folder public/uploads/store-logo.<ext>
+    // Save into root project folder: upload/store-logo.<ext>
     try {
-      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-      await fs.mkdir(uploadsDir, { recursive: true });
+      const uploadDir = path.join(process.cwd(), 'upload');
+      await fs.mkdir(uploadDir, { recursive: true });
 
       // Remove previous store-logo.* files to avoid stale files
-      const existing = await fs.readdir(uploadsDir).catch(() => []);
+      const existing = await fs.readdir(uploadDir).catch(() => []);
       for (const fname of existing) {
         if (fname.startsWith('store-logo.')) {
-          await fs.unlink(path.join(uploadsDir, fname)).catch(() => {});
+          await fs.unlink(path.join(uploadDir, fname)).catch(() => {});
         }
       }
 
       const fileName = `store-logo.${ext}`;
-      await fs.writeFile(path.join(uploadsDir, fileName), buffer);
+      await fs.writeFile(path.join(uploadDir, fileName), buffer);
 
-      const publicUrl = `/uploads/${fileName}?v=${Date.now()}`;
+      const publicUrl = `/api/upload/${fileName}?v=${Date.now()}`;
       return NextResponse.json({
         logo: publicUrl,
         savedToDisk: true,
-        filePath: `public/uploads/${fileName}`,
+        filePath: `upload/${fileName}`,
       });
     } catch {
       // On Vercel serverless (read-only filesystem), fall back to Data URL stored in MongoDB

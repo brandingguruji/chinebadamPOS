@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { serializeDoc } from '@/lib/seed';
-import { OrderModel, TableModel, DishModel } from '@/lib/models';
+import { OrderModel, TableModel, DishModel, StoreSettingsModel } from '@/lib/models';
 import { verifyToken } from '@/lib/jwt';
+import { upsertCustomerFromOrder } from '@/lib/customers';
 
 async function requireAuth(request: NextRequest) {
   const authHeader = request.headers.get('Authorization');
@@ -87,7 +88,11 @@ export async function POST(request: NextRequest) {
     const subtotal = parseFloat(
       enrichedItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0).toFixed(2)
     );
-    const tax = parseFloat((subtotal * 0.05).toFixed(2));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const storeSettings: any = await StoreSettingsModel.findOne({ key: 'store_settings' }).lean();
+    const gstEnabled = storeSettings?.gstEnabled !== undefined ? Boolean(storeSettings.gstEnabled) : true;
+    const taxRate = gstEnabled ? Number(storeSettings?.taxRate ?? 5) : 0;
+    const tax = parseFloat(((subtotal * taxRate) / 100).toFixed(2));
     const donation = 0;
     const total = parseFloat((subtotal + tax + donation).toFixed(2));
 
@@ -110,6 +115,12 @@ export async function POST(request: NextRequest) {
       total,
       paymentMethod: paymentMethod ?? 'Cash',
     });
+
+    await upsertCustomerFromOrder({
+      name: customerName,
+      amount: total,
+      source: 'POS',
+    }).catch((err) => console.error('Customer upsert (POS) error:', err));
 
     return NextResponse.json(serializeDoc(created), { status: 201 });
   } catch (err) {

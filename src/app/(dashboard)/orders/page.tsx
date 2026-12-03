@@ -122,9 +122,9 @@ export default function OrdersListPage() {
         unitPrice: Number(i.unitPrice || 0),
       })),
       subtotal: Number(o.subtotal || o.total || 0),
-      taxRate: settings.taxRate,
-      tax: Number(o.tax || 0),
-      total: Number(o.total || 0),
+      taxRate: settings.gstEnabled ? settings.taxRate : 0,
+      tax: settings.gstEnabled ? Number(o.tax || 0) : 0,
+      total: settings.gstEnabled ? Number(o.total || 0) : Number(o.subtotal || o.total || 0),
     });
   }
 

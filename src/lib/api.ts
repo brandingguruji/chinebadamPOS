@@ -339,6 +339,13 @@ export async function updateCustomer(
   });
 }
 
+export async function syncCustomers(token: string) {
+  return apiFetch<{ syncedCount: number; customers: import('@/types').Customer[] }>(
+    '/api/customers/sync',
+    { method: 'POST', headers: authHeaders(token) }
+  );
+}
+
 export async function deleteCustomer(token: string, id: string) {
   return apiFetch<{ message: string }>(`/api/customers/${id}`, {
     method: 'DELETE',

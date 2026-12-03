@@ -43,8 +43,10 @@ export default function SettingsPage() {
   const [availableOnOwnlly, setAvailableOnOwnlly] = useState(false);
   const [ownllyLink, setOwnllyLink] = useState('');
   const [publicUrl, setPublicUrl] = useState('https://chinebadam-pos.vercel.app');
+  const [gstEnabled, setGstEnabled] = useState(true);
   const [gstNumber, setGstNumber] = useState('');
   const [fssaiNumber, setFssaiNumber] = useState('');
+  const [showFssaiOnBill, setShowFssaiOnBill] = useState(true);
   const [taxRate, setTaxRate] = useState('5');
   const [currency, setCurrency] = useState('INR (₹)');
   const [logo, setLogo] = useState<string>('');
@@ -82,8 +84,10 @@ export default function SettingsPage() {
       setSwiggyLink(s.swiggyLink || '');
       setAvailableOnOwnlly(Boolean(s.availableOnOwnlly));
       setOwnllyLink(s.ownllyLink || '');
+      setGstEnabled(s.gstEnabled !== false);
       setGstNumber(s.gstNumber);
       setFssaiNumber(s.fssaiNumber);
+      setShowFssaiOnBill(s.showFssaiOnBill !== false);
       setTaxRate(String(s.taxRate));
       setCurrency(s.currency);
       setLogo(s.logo);
@@ -174,8 +178,10 @@ export default function SettingsPage() {
         swiggyLink: swiggyLink.trim(),
         availableOnOwnlly,
         ownllyLink: ownllyLink.trim(),
+        gstEnabled,
         gstNumber: gstNumber.trim().toUpperCase(),
         fssaiNumber: fssaiNumber.trim(),
+        showFssaiOnBill,
         taxRate: taxNum,
         currency,
         logo,
@@ -368,7 +374,7 @@ export default function SettingsPage() {
                   </button>
                 )}
                 <p className="w-full text-[11px] text-slate-400">
-                  PNG, JPG, WebP, or SVG (max 2 MB). Saved in <code>public/uploads/</code>.
+                  PNG, JPG, WebP, or SVG (max 2 MB). Saved in <code>upload/</code>.
                 </p>
               </div>
             </div>
@@ -560,21 +566,59 @@ export default function SettingsPage() {
             />
           </div>
 
-          {/* GST & FSSAI */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Store GST Number (GSTIN)
+          {/* Billing Tax & FSSAI Options */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={gstEnabled}
+                  onChange={(e) => setGstEnabled(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
+                />
+                Enable GST / Tax on Orders &amp; Bills
               </label>
-              <input
-                type="text"
-                value={gstNumber}
-                onChange={(e) => setGstNumber(e.target.value)}
-                placeholder="e.g. 19ABCDE1234F1Z5"
-                className="w-full px-3.5 py-2 text-sm uppercase border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-              />
+              <span className="text-[11px] text-slate-400">
+                {gstEnabled ? 'GST is active' : 'GST hidden from POS & bills'}
+              </span>
             </div>
-            <div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className={clsx(!gstEnabled && 'opacity-50')}>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Store GST Number (GSTIN)
+                </label>
+                <input
+                  type="text"
+                  disabled={!gstEnabled}
+                  value={gstNumber}
+                  onChange={(e) => setGstNumber(e.target.value)}
+                  placeholder="e.g. 19ABCDE1234F1Z5"
+                  className="w-full px-3.5 py-2 text-sm uppercase bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
+                />
+              </div>
+              <div className={clsx(!gstEnabled && 'opacity-50')}>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Default GST / Tax (%)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  step="0.5"
+                  disabled={!gstEnabled}
+                  required={gstEnabled}
+                  value={taxRate}
+                  onChange={(e) => setTaxRate(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* FSSAI & Currency */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <div className="space-y-2">
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 Store FSSAI Number
               </label>
@@ -585,25 +629,15 @@ export default function SettingsPage() {
                 placeholder="e.g. 12824019001234"
                 className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
               />
-            </div>
-          </div>
-
-          {/* Tax Rate & Currency */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Default GST / Tax (%)
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showFssaiOnBill}
+                  onChange={(e) => setShowFssaiOnBill(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
+                />
+                Include FSSAI No. on printed bills by default
               </label>
-              <input
-                type="number"
-                min={0}
-                max={50}
-                step="0.5"
-                required
-                value={taxRate}
-                onChange={(e) => setTaxRate(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Currency</label>

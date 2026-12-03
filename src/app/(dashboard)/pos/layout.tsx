@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'CB POS',
+    title: 'POS',
   },
   icons: {
     icon: '/icons/pos-192.png',

@@ -16,8 +16,10 @@ export interface StoreSettings {
   swiggyLink: string;
   availableOnOwnlly: boolean;
   ownllyLink: string;
+  gstEnabled: boolean;
   gstNumber: string;
   fssaiNumber: string;
+  showFssaiOnBill: boolean;
   taxRate: number;
   currency: string;
   storeType: StoreType;
@@ -37,8 +39,10 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   swiggyLink: '',
   availableOnOwnlly: false,
   ownllyLink: '',
+  gstEnabled: true,
   gstNumber: '',
   fssaiNumber: '',
+  showFssaiOnBill: true,
   taxRate: 5,
   currency: 'INR (₹)',
   storeType: 'big',
@@ -54,6 +58,8 @@ function normalizeSettings(raw: Partial<StoreSettings> | null | undefined): Stor
     ...DEFAULT_SETTINGS,
     ...raw,
     storeType: validType,
+    gstEnabled: raw.gstEnabled !== undefined ? Boolean(raw.gstEnabled) : DEFAULT_SETTINGS.gstEnabled,
+    showFssaiOnBill: raw.showFssaiOnBill !== undefined ? Boolean(raw.showFssaiOnBill) : DEFAULT_SETTINGS.showFssaiOnBill,
     taxRate: raw.taxRate !== undefined ? Number(raw.taxRate) : DEFAULT_SETTINGS.taxRate,
   };
 }

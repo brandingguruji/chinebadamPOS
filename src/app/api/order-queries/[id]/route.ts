@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import { serializeDoc } from '@/lib/seed';
 import { OrderQueryModel, OrderModel, StoreSettingsModel } from '@/lib/models';
 import { verifyToken } from '@/lib/jwt';
+import { upsertCustomerFromOrder } from '@/lib/customers';
 
 async function requireAuth(request: NextRequest) {
   const authHeader = request.headers.get('Authorization');
@@ -35,7 +36,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const settings: any = await StoreSettingsModel.findOne({ key: 'store_settings' }).lean();
-    const taxRate = settings?.taxRate !== undefined ? Number(settings.taxRate) : 5;
+    const gstEnabled = settings?.gstEnabled !== undefined ? Boolean(settings.gstEnabled) : true;
+    const taxRate = gstEnabled ? (settings?.taxRate !== undefined ? Number(settings.taxRate) : 5) : 0;
 
     const subtotal = parseFloat(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,6 +73,13 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     queryDoc.status = 'Converted';
     queryDoc.convertedOrderId = String(createdOrder._id);
     await queryDoc.save();
+
+    await upsertCustomerFromOrder({
+      name: queryDoc.customerName,
+      phone: queryDoc.phone,
+      amount: total,
+      source: 'Website',
+    }).catch((err) => console.error('Customer upsert (Website) error:', err));
 
     return NextResponse.json({
       order: serializeDoc(createdOrder),

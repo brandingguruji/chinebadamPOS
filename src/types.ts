@@ -113,6 +113,7 @@ export interface Customer {
   email?: string;
   totalOrders: number;
   totalSpent: number;
+  sources?: string[];
   lastVisit?: string;
   createdAt?: string;
 }

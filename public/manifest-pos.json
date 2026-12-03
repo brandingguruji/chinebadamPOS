@@ -1,6 +1,6 @@
 {
   "name": "Chinebadam POS",
-  "short_name": "CB POS",
+  "short_name": "POS",
   "description": "Chinebadam Admin Point of Sale Station",
   "start_url": "/pos",
   "scope": "/",

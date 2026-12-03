@@ -115,6 +115,7 @@ const CustomerSchema = new Schema(
     email: { type: String, default: '' },
     totalOrders: { type: Number, default: 0 },
     totalSpent: { type: Number, default: 0 },
+    sources: { type: [String], default: [] },
     lastVisit: { type: Date, default: Date.now },
   },
   { timestamps: true, strict: false, collection: 'customers' }
@@ -163,8 +164,10 @@ const StoreSettingsSchema = new Schema(
     swiggyLink: { type: String, default: '' },
     availableOnOwnlly: { type: Boolean, default: false },
     ownllyLink: { type: String, default: '' },
+    gstEnabled: { type: Boolean, default: true },
     gstNumber: { type: String, default: '' },
     fssaiNumber: { type: String, default: '' },
+    showFssaiOnBill: { type: Boolean, default: true },
     taxRate: { type: Number, default: 5 },
     currency: { type: String, default: 'INR (₹)' },
     storeType: { type: String, enum: ['small', 'medium', 'big'], default: 'big' },

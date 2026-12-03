@@ -1,12 +1,34 @@
 'use client';
 
-import { useEffect, useState, FormEvent, useCallback } from 'react';
+import { useEffect, useState, FormEvent, useCallback, useRef } from 'react';
 import { getToken } from '@/lib/auth';
-import { getCustomers, createCustomer, updateCustomer, deleteCustomer } from '@/lib/api';
+import {
+  getCustomers,
+  createCustomer,
+  updateCustomer,
+  deleteCustomer,
+  syncCustomers,
+} from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
 import type { Customer } from '@/types';
-import { Phone, Mail, Clock, ShoppingBag, Plus, Edit3, Trash2, X, Search } from 'lucide-react';
+import clsx from 'clsx';
+import {
+  Phone,
+  Mail,
+  Clock,
+  ShoppingBag,
+  Plus,
+  Edit3,
+  Trash2,
+  X,
+  Search,
+  RefreshCw,
+  MessageCircle,
+  PartyPopper,
+  Globe,
+  Monitor,
+} from 'lucide-react';
 
 const PAGE_SIZE = 10;
 
@@ -19,10 +41,19 @@ function formatDate(dateStr?: string) {
   });
 }
 
+function getWhatsAppLink(phone?: string) {
+  const digits = String(phone ?? '').replace(/[^\d]/g, '');
+  if (digits.length < 10) return null;
+  const full = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${full}`;
+}
+
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [search, setSearch] = useState('');
+  const [sourceFilter, setSourceFilter] = useState<'All' | 'Bulk' | 'POS' | 'Website'>('All');
   const [page, setPage] = useState(1);
 
   const [showModal, setShowModal] = useState(false);
@@ -35,12 +66,22 @@ export default function CustomersPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const autoSyncedRef = useRef(false);
   const token = getToken() ?? '';
   const toast = useToast();
 
   const loadCustomers = useCallback(async () => {
     try {
       const data = await getCustomers(token);
+      if (data.length === 0 && !autoSyncedRef.current) {
+        autoSyncedRef.current = true;
+        const synced = await syncCustomers(token).catch(() => null);
+        if (synced && synced.customers.length > 0) {
+          setCustomers(synced.customers);
+          toast.success(`Synced ${synced.customers.length} customers from existing orders`);
+          return;
+        }
+      }
       setCustomers(data);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to load customers');
@@ -53,13 +94,29 @@ export default function CustomersPage() {
     loadCustomers();
   }, [loadCustomers]);
 
+  async function handleSyncFromOrders() {
+    setSyncing(true);
+    try {
+      const res = await syncCustomers(token);
+      setCustomers(res.customers);
+      toast.success(`Synced ${res.syncedCount} customers from Bulk & Normal orders`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to sync customers');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   const filtered = customers.filter((c) => {
+    const sources = c.sources || [];
+    const matchSource = sourceFilter === 'All' || sources.includes(sourceFilter);
     const q = search.toLowerCase();
-    return (
+    const matchSearch =
+      !q ||
       (c.name || '').toLowerCase().includes(q) ||
       (c.phone || '').toLowerCase().includes(q) ||
-      (c.email || '').toLowerCase().includes(q)
-    );
+      (c.email || '').toLowerCase().includes(q);
+    return matchSource && matchSearch;
   });
 
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -150,15 +207,28 @@ export default function CustomersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Customers</h1>
-          <p className="text-sm text-slate-500 mt-1">{customers.length} registered customers</p>
+          <p className="text-sm text-slate-500 mt-1">
+            {customers.length} registered customers · auto-saved from Bulk, POS &amp; Website orders
+          </p>
         </div>
-        <button
-          onClick={openAdd}
-          className="flex items-center gap-2 bg-[#0D9488] hover:bg-[#0F766E] text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm"
-        >
-          <Plus size={16} />
-          Add Customer
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={syncing}
+            onClick={handleSyncFromOrders}
+            className="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition shadow-xs disabled:opacity-50"
+          >
+            <RefreshCw size={15} className={clsx('text-teal-600', syncing && 'animate-spin')} />
+            {syncing ? 'Syncing...' : 'Sync from Orders'}
+          </button>
+          <button
+            onClick={openAdd}
+            className="flex items-center gap-2 bg-[#0D9488] hover:bg-[#0F766E] text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm"
+          >
+            <Plus size={16} />
+            Add Customer
+          </button>
+        </div>
       </div>
 
       {/* Stats row */}
@@ -181,19 +251,45 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="relative max-w-xs mb-4">
-        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input
-          type="text"
-          placeholder="Search name, phone, email..."
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          className="w-full pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-        />
+      {/* Search & Source Filter */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="relative flex-1 min-w-[200px] max-w-xs">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search name, phone, email..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            className="w-full pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {(['All', 'Bulk', 'POS', 'Website'] as const).map((src) => (
+            <button
+              key={src}
+              type="button"
+              onClick={() => {
+                setSourceFilter(src);
+                setPage(1);
+              }}
+              className={clsx(
+                'px-3 py-1.5 rounded-xl text-xs font-semibold border transition inline-flex items-center gap-1',
+                sourceFilter === src
+                  ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              )}
+            >
+              {src === 'Bulk' && <PartyPopper size={12} />}
+              {src === 'Website' && <Globe size={12} />}
+              {src === 'POS' && <Monitor size={12} />}
+              {src}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Table + Pagination */}
@@ -214,73 +310,109 @@ export default function CustomersPage() {
               {paginated.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-5 py-10 text-center text-slate-400 text-sm">
-                    No customers found. Click &quot;Add Customer&quot; to add one.
+                    No customers found. Click &quot;Sync from Orders&quot; or &quot;Add Customer&quot;.
                   </td>
                 </tr>
               ) : (
-                paginated.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-teal-100 flex items-center justify-center text-teal-700 font-bold text-sm flex-shrink-0">
-                          {(c.name || '?').charAt(0).toUpperCase()}
-                        </div>
-                        <span className="font-medium text-slate-800">{c.name}</span>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-col gap-0.5">
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600">
-                          <Phone size={11} className="text-slate-400" />
-                          {c.phone}
-                        </div>
-                        {c.email && (
-                          <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                            <Mail size={11} className="text-slate-400" />
-                            {c.email}
+                paginated.map((c) => {
+                  const waUrl = getWhatsAppLink(c.phone);
+                  const sources = c.sources || [];
+                  return (
+                    <tr key={c.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-teal-100 flex items-center justify-center text-teal-700 font-bold text-sm flex-shrink-0">
+                            {(c.name || '?').charAt(0).toUpperCase()}
                           </div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-1.5">
-                        <ShoppingBag size={13} className="text-slate-400" />
-                        <span className="font-semibold text-slate-700">{c.totalOrders ?? 0}</span>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className="font-semibold text-emerald-600">
-                        ₹{Number(c.totalSpent || 0).toFixed(2)}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                        <Clock size={12} />
-                        {formatDate(c.lastVisit || c.createdAt)}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(c)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-teal-600 hover:bg-teal-50 transition"
-                          title="Edit customer"
-                        >
-                          <Edit3 size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(c)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                          title="Delete customer"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                          <div>
+                            <div className="font-medium text-slate-800">{c.name}</div>
+                            {sources.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-0.5">
+                                {sources.map((src) => (
+                                  <span
+                                    key={src}
+                                    className={clsx(
+                                      'text-[10px] font-bold px-2 py-0.5 rounded-full',
+                                      src === 'Bulk' && 'bg-amber-100 text-amber-800',
+                                      src === 'Website' && 'bg-indigo-100 text-indigo-700',
+                                      src === 'POS' && 'bg-teal-100 text-teal-800',
+                                      !['Bulk', 'Website', 'POS'].includes(src) &&
+                                        'bg-slate-100 text-slate-600'
+                                    )}
+                                  >
+                                    {src}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                            <Phone size={11} className="text-slate-400" />
+                            {c.phone || '—'}
+                          </div>
+                          {c.email && (
+                            <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                              <Mail size={11} className="text-slate-400" />
+                              {c.email}
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-1.5">
+                          <ShoppingBag size={13} className="text-slate-400" />
+                          <span className="font-semibold text-slate-700">{c.totalOrders ?? 0}</span>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className="font-semibold text-emerald-600">
+                          ₹{Number(c.totalSpent || 0).toFixed(2)}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                          <Clock size={12} />
+                          {formatDate(c.lastVisit || c.createdAt)}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {waUrl && (
+                            <a
+                              href={waUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition"
+                              title="Message on WhatsApp"
+                            >
+                              <MessageCircle size={15} />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openEdit(c)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-teal-600 hover:bg-teal-50 transition"
+                            title="Edit customer"
+                          >
+                            <Edit3 size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(c)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                            title="Delete customer"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
