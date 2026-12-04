@@ -63,6 +63,7 @@ export async function GET() {
       swiggyLink: settingsDoc?.swiggyLink ?? '',
       availableOnOwnlly: Boolean(settingsDoc?.availableOnOwnlly),
       ownllyLink: settingsDoc?.ownllyLink ?? '',
+      availableOnPluxee: Boolean(settingsDoc?.availableOnPluxee),
       taxRate: settingsDoc?.taxRate !== undefined ? Number(settingsDoc.taxRate) : DEFAULT_SETTINGS.taxRate,
       currency: settingsDoc?.currency ?? DEFAULT_SETTINGS.currency,
       offers: Array.isArray(settingsDoc?.offers)

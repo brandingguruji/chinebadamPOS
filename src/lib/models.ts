@@ -169,6 +169,7 @@ const StoreSettingsSchema = new Schema(
     swiggyLink: { type: String, default: '' },
     availableOnOwnlly: { type: Boolean, default: false },
     ownllyLink: { type: String, default: '' },
+    availableOnPluxee: { type: Boolean, default: false },
     gstEnabled: { type: Boolean, default: true },
     gstNumber: { type: String, default: '' },
     fssaiNumber: { type: String, default: '' },

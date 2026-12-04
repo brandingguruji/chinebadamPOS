@@ -157,3 +157,36 @@ body {
     transparent 12deg 24deg
   );
 }
+
+/* Special Offers Moving Marquee & Shimmer Banner */
+@keyframes offerMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes offerShimmer {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+.animate-offer-marquee {
+  display: flex;
+  width: max-content;
+  animation: offerMarquee 22s linear infinite;
+}
+
+.offer-banner-wrap:hover .animate-offer-marquee {
+  animation-play-state: paused;
+}
+
+.animate-offer-shimmer {
+  animation: offerShimmer 3.8s ease-in-out infinite;
+}

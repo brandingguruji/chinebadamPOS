@@ -19,6 +19,10 @@ import {
   Star,
   Tag,
   Plus,
+  ChevronDown,
+  Globe,
+  Receipt,
+  Sparkles,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
 import { getToken, setToken } from '@/lib/auth';
@@ -35,7 +39,16 @@ import {
 } from '@/lib/settings';
 import clsx from 'clsx';
 
+type AccordionSection = 'branding' | 'live' | 'offers' | 'platforms' | 'billing';
+
 export default function SettingsPage() {
+  // Accordion state (default: branding open)
+  const [openSection, setOpenSection] = useState<AccordionSection | null>('branding');
+
+  const toggleSection = (sec: AccordionSection) => {
+    setOpenSection((prev) => (prev === sec ? null : sec));
+  };
+
   // Store Settings state
   const [name, setName] = useState('Chinebadam');
   const [address, setAddress] = useState('');
@@ -53,6 +66,7 @@ export default function SettingsPage() {
   const [swiggyLink, setSwiggyLink] = useState('');
   const [availableOnOwnlly, setAvailableOnOwnlly] = useState(false);
   const [ownllyLink, setOwnllyLink] = useState('');
+  const [availableOnPluxee, setAvailableOnPluxee] = useState(false);
   const [publicUrl, setPublicUrl] = useState('https://chinebadam-pos.vercel.app');
   const [gstEnabled, setGstEnabled] = useState(true);
   const [gstNumber, setGstNumber] = useState('');
@@ -101,6 +115,7 @@ export default function SettingsPage() {
       setSwiggyLink(s.swiggyLink || '');
       setAvailableOnOwnlly(Boolean(s.availableOnOwnlly));
       setOwnllyLink(s.ownllyLink || '');
+      setAvailableOnPluxee(Boolean(s.availableOnPluxee));
       setGstEnabled(s.gstEnabled !== false);
       setGstNumber(s.gstNumber);
       setFssaiNumber(s.fssaiNumber);
@@ -152,9 +167,9 @@ export default function SettingsPage() {
       const res = await uploadStoreLogo(token, file);
       setLogo(res.logo);
       if (res.savedToDisk) {
-        toast.success(`Logo saved to ${res.filePath} — click Save Settings to update DB`);
+        toast.success(`Logo saved to ${res.filePath} — click Save Store Settings to update DB`);
       } else {
-        toast.info('Logo ready — click Save Settings to save in database');
+        toast.info('Logo ready — click Save Store Settings to save in database');
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to upload logo';
@@ -171,10 +186,12 @@ export default function SettingsPage() {
     const taxNum = Number(taxRate);
     if (name.trim().length < 2) {
       setStoreError('Store name must be at least 2 characters.');
+      setOpenSection('branding');
       return;
     }
     if (Number.isNaN(taxNum) || taxNum < 0 || taxNum > 50) {
       setStoreError('Tax rate must be between 0% and 50%.');
+      setOpenSection('billing');
       return;
     }
 
@@ -201,6 +218,7 @@ export default function SettingsPage() {
         swiggyLink: swiggyLink.trim(),
         availableOnOwnlly,
         ownllyLink: ownllyLink.trim(),
+        availableOnPluxee,
         gstEnabled,
         gstNumber: gstNumber.trim().toUpperCase(),
         fssaiNumber: fssaiNumber.trim(),
@@ -280,627 +298,838 @@ export default function SettingsPage() {
     }
   }
 
+  const activeOffersCount = offers.filter((o) => o.active && o.title.trim()).length;
+  const enabledPlatformsCount = [
+    availableOnZomato,
+    availableOnSwiggy,
+    availableOnOwnlly,
+    availableOnPluxee,
+  ].filter(Boolean).length;
+
   return (
     <div className="p-4 sm:p-6 max-w-6xl">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-slate-800">Settings &amp; Profile</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Manage your store branding, thermal bill details, and login account in one place.
+          Expand any section below to update store branding, live status, offers, platforms, or billing.
         </p>
       </div>
 
       {/* Side-by-Side 2-Column Layout on Desktop, Stacked on Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* ── Left Column: Store Settings ── */}
-        <form
-          onSubmit={handleSaveStore}
-          className="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-sm space-y-5"
-        >
-          <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-            <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#0D9488] flex items-center justify-center">
-              <Store size={18} />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-800">Store Settings</h2>
-              <p className="text-xs text-slate-400">Synced across devices, login screen &amp; thermal bills</p>
-            </div>
-          </div>
-
+        {/* ── Left Column: Store Settings Accordions ── */}
+        <form onSubmit={handleSaveStore} className="lg:col-span-7 space-y-3.5">
           {storeError && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-xl px-3.5 py-2.5">
+            <div className="bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-xl px-4 py-3">
               {storeError}
             </div>
           )}
           {storeSaved && (
-            <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-xl px-4 py-3 flex items-center gap-2">
               <CheckCircle2 size={14} />
               Store settings saved to database successfully.
             </div>
           )}
 
-          {/* Store Type / Size Mode */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-2">
-              Store Size &amp; Workflow Mode
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {([
-                {
-                  id: 'small',
-                  title: 'Small Shop',
-                  desc: '1-person counter / takeaway. Hides Tables, Dine-In & Send to Kitchen.',
-                },
-                {
-                  id: 'medium',
-                  title: 'Medium Cafe',
-                  desc: 'Tables & Dine-In enabled with fast counter billing.',
-                },
-                {
-                  id: 'big',
-                  title: 'Big Restaurant',
-                  desc: 'Full mode: Tables, Order Line & Send to Kitchen.',
-                },
-              ] as { id: StoreType; title: string; desc: string }[]).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setStoreType(opt.id)}
-                  className={clsx(
-                    'text-left p-3 rounded-xl border transition',
-                    storeType === opt.id
-                      ? 'bg-[#E6F4F1] border-[#0D9488] ring-1 ring-[#0D9488]'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
-                  )}
-                >
-                  <div className="text-xs font-bold text-slate-800">{opt.title}</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">{opt.desc}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Logo Upload */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-2">Store Logo</label>
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden flex-shrink-0">
-                {logo ? (
-                  <img src={logo} alt="Store Logo" className="w-full h-full object-contain p-1" />
-                ) : (
-                  <ImageIcon size={22} className="text-slate-300" />
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-semibold cursor-pointer transition">
-                  <Upload size={14} />
-                  {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingLogo}
-                    onChange={handleLogoChange}
-                    className="hidden"
-                  />
-                </label>
-
-                {logo && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLogo('');
-                      toast.info('Logo removed — click Save Settings to apply');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition"
-                  >
-                    <Trash2 size={13} />
-                    Remove
-                  </button>
-                )}
-                <p className="w-full text-[11px] text-slate-400">
-                  PNG, JPG, WebP, or SVG (max 2 MB). Saved in <code>upload/</code>.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Store Name & Phone */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Store Name</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Chinebadam Cafe"
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Store Phone</label>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="e.g. +91 98765 43210"
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-          </div>
-
-          {/* WhatsApp Order Link / Number */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
-              <MessageCircle size={13} className="text-[#25D366]" />
-              WhatsApp Order Link or Number
-            </label>
-            <input
-              type="text"
-              value={whatsappLink}
-              onChange={(e) => setWhatsappLink(e.target.value)}
-              placeholder="e.g. https://wa.me/917439682218 or 7439682218"
-              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-            />
-            <p className="text-[11px] text-slate-400 mt-1">
-              Used on your public digital menu when customers click &quot;Send Order on WhatsApp&quot;. Falls back to Store Phone if empty.
-            </p>
-          </div>
-
-          {/* Live Store Availability Status (Swiggy / Zomato Style Alert) */}
-          <div
-            className={clsx(
-              'p-3.5 rounded-xl border space-y-2.5 transition',
-              storeStatus === 'open'
-                ? 'bg-emerald-50/60 border-emerald-200/80'
-                : 'bg-rose-50/70 border-rose-200'
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <AlertTriangle
-                  size={14}
-                  className={storeStatus === 'open' ? 'text-emerald-600' : 'text-rose-600'}
-                />
-                Live Store Status (Public Menu Alert)
-              </label>
-              <span
-                className={clsx(
-                  'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full',
-                  storeStatus === 'open'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-rose-100 text-rose-700'
-                )}
-              >
-                {storeStatus === 'open' ? 'Accepting Orders' : 'Orders Paused'}
-              </span>
-            </div>
-
-            <select
-              value={storeStatus}
-              onChange={(e) => setStoreStatus(e.target.value as StoreStatus)}
-              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium text-slate-800"
+          {/* ── 1. Store Profile & Branding ── */}
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSection('branding')}
+              className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition"
             >
-              <option value="open">Open — Accepting Orders Normally</option>
-              <option value="closed_today">Closed Today</option>
-              <option value="temp_closed">Temporarily Closed</option>
-              <option value="staff_issue">Closed — Staff Issue</option>
-              <option value="high_demand">Paused — High Demand / Kitchen Busy</option>
-              <option value="holiday">Closed — Holiday / Festival</option>
-            </select>
-
-            {storeStatus !== 'open' && (
-              <input
-                type="text"
-                value={storeStatusNote}
-                onChange={(e) => setStoreStatusNote(e.target.value)}
-                placeholder="Optional note (e.g. Will reopen tomorrow at 11 AM)"
-                className="w-full px-3.5 py-2 text-xs bg-white border border-rose-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-400"
-              />
-            )}
-            <p className="text-[11px] text-slate-500">
-              When not Open, a prominent Swiggy/Zomato-style alert banner appears on your public menu and ordering is temporarily paused.
-            </p>
-          </div>
-
-          {/* Google Review Link, Rating & Count */}
-          <div className="space-y-2.5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
-                <Star size={13} className="text-amber-500 fill-amber-400" />
-                Google Review Link (optional)
-              </label>
-              <input
-                type="url"
-                value={googleReviewLink}
-                onChange={(e) => setGoogleReviewLink(e.target.value)}
-                placeholder="https://g.page/r/.../review"
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Google Rating
-                </label>
-                <input
-                  type="text"
-                  value={googleRating}
-                  onChange={(e) => setGoogleRating(e.target.value)}
-                  placeholder="4.8"
-                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Total Reviews
-                </label>
-                <input
-                  type="text"
-                  value={googleReviewCount}
-                  onChange={(e) => setGoogleReviewCount(e.target.value)}
-                  placeholder="19"
-                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-              </div>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Displays a Google rating badge (e.g. 4.8 ★★★★★ (19)) in your public menu footer.
-            </p>
-          </div>
-
-          {/* Opening Hours */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
-              <Clock size={13} className="text-[#0D9488]" />
-              Opening Hours
-            </label>
-            <input
-              type="text"
-              value={openingHours}
-              onChange={(e) => setOpeningHours(e.target.value)}
-              placeholder="e.g. Open Daily: 11:00 AM – 11:00 PM"
-              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-            />
-          </div>
-
-          {/* Special Offers & Promos (Shown on Public Menu Side Panels & Mobile Strip) */}
-          <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                  <Tag size={13} className="text-amber-600" />
-                  Special Offers (Public Menu)
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#0D9488] flex items-center justify-center flex-shrink-0">
+                  <Store size={18} />
                 </div>
-                <p className="text-[11px] text-amber-800/80">
-                  Displayed on the left &amp; right side panels on desktop and as a banner strip on mobile.
-                </p>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-800">Store Profile &amp; Branding</div>
+                  <div className="text-xs text-slate-400 truncate">
+                    Logo, store name, phone, address, hours &amp; workflow mode
+                  </div>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setOffers((prev) => [
-                    ...prev,
-                    {
-                      id: `offer_${Date.now()}`,
-                      badge: 'HOT OFFER',
-                      title: '',
-                      subtitle: '',
-                      code: '',
-                      active: true,
-                    },
-                  ])
-                }
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition flex-shrink-0"
-              >
-                <Plus size={13} />
-                Add Offer
-              </button>
-            </div>
+              <ChevronDown
+                size={18}
+                className={clsx(
+                  'text-slate-400 transition-transform duration-200 flex-shrink-0',
+                  openSection === 'branding' && 'rotate-180 text-[#0D9488]'
+                )}
+              />
+            </button>
 
-            {offers.length === 0 ? (
-              <div className="text-center py-3 text-xs text-amber-700/70 bg-white/60 rounded-lg border border-dashed border-amber-200">
-                No offers added yet. Click &quot;Add Offer&quot; to promote discounts or combos!
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {offers.map((offer, idx) => (
-                  <div
-                    key={offer.id}
-                    className="p-3 rounded-xl bg-white border border-amber-200/80 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={offer.active}
-                          onChange={(e) =>
-                            setOffers((prev) =>
-                              prev.map((o, i) => (i === idx ? { ...o, active: e.target.checked } : o))
-                            )
-                          }
-                          className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
-                        />
-                        Active
-                      </label>
+            {openSection === 'branding' && (
+              <div className="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4">
+                {/* Store Type / Size Mode */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-2">
+                    Store Size &amp; Workflow Mode
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {([
+                      {
+                        id: 'small',
+                        title: 'Small Shop',
+                        desc: '1-person counter / takeaway. Hides Tables & Kitchen.',
+                      },
+                      {
+                        id: 'medium',
+                        title: 'Medium Cafe',
+                        desc: 'Tables & Dine-In enabled with fast counter billing.',
+                      },
+                      {
+                        id: 'big',
+                        title: 'Big Restaurant',
+                        desc: 'Full mode: Tables, Order Line & Send to Kitchen.',
+                      },
+                    ] as { id: StoreType; title: string; desc: string }[]).map((opt) => (
                       <button
+                        key={opt.id}
                         type="button"
-                        onClick={() => setOffers((prev) => prev.filter((_, i) => i !== idx))}
-                        className="text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 transition"
-                        title="Remove offer"
+                        onClick={() => setStoreType(opt.id)}
+                        className={clsx(
+                          'text-left p-3 rounded-xl border transition',
+                          storeType === opt.id
+                            ? 'bg-[#E6F4F1] border-[#0D9488] ring-1 ring-[#0D9488]'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
+                        )}
                       >
-                        <Trash2 size={13} />
+                        <div className="text-xs font-bold text-slate-800">{opt.title}</div>
+                        <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">{opt.desc}</div>
                       </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Logo Upload */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-2">Store Logo</label>
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-16 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+                      {logo ? (
+                        <img src={logo} alt="Store Logo" className="w-full h-full object-contain p-1" />
+                      ) : (
+                        <ImageIcon size={22} className="text-slate-300" />
+                      )}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={offer.badge}
-                        onChange={(e) =>
-                          setOffers((prev) =>
-                            prev.map((o, i) => (i === idx ? { ...o, badge: e.target.value } : o))
-                          )
-                        }
-                        placeholder="Badge (e.g. FLAT 20% OFF)"
-                        className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 font-bold uppercase"
-                      />
-                      <input
-                        type="text"
-                        value={offer.code || ''}
-                        onChange={(e) =>
-                          setOffers((prev) =>
-                            prev.map((o, i) => (i === idx ? { ...o, code: e.target.value } : o))
-                          )
-                        }
-                        placeholder="Coupon / Note (e.g. CB20)"
-                        className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 uppercase"
-                      />
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-semibold cursor-pointer transition">
+                        <Upload size={14} />
+                        {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingLogo}
+                          onChange={handleLogoChange}
+                          className="hidden"
+                        />
+                      </label>
+
+                      {logo && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLogo('');
+                            toast.info('Logo removed — click Save Store Settings to apply');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition"
+                        >
+                          <Trash2 size={13} />
+                          Remove
+                        </button>
+                      )}
+                      <p className="w-full text-[11px] text-slate-400">
+                        PNG, JPG, WebP, or SVG (max 2 MB). Saved in <code>upload/</code>.
+                      </p>
                     </div>
+                  </div>
+                </div>
+
+                {/* Store Name & Phone */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Store Name</label>
                     <input
                       type="text"
-                      value={offer.title}
-                      onChange={(e) =>
-                        setOffers((prev) =>
-                          prev.map((o, i) => (i === idx ? { ...o, title: e.target.value } : o))
-                        )
-                      }
-                      placeholder="Offer Headline (e.g. Free Cold Drink on orders above ₹299)"
-                      className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 font-semibold"
-                    />
-                    <input
-                      type="text"
-                      value={offer.subtitle}
-                      onChange={(e) =>
-                        setOffers((prev) =>
-                          prev.map((o, i) => (i === idx ? { ...o, subtitle: e.target.value } : o))
-                        )
-                      }
-                      placeholder="Short details (e.g. Valid on WhatsApp direct orders today)"
-                      className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Chinebadam Cafe"
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                   </div>
-                ))}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Store Phone</label>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="e.g. +91 98765 43210"
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Opening Hours */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
+                    <Clock size={13} className="text-[#0D9488]" />
+                    Opening Hours
+                  </label>
+                  <input
+                    type="text"
+                    value={openingHours}
+                    onChange={(e) => setOpeningHours(e.target.value)}
+                    placeholder="e.g. Open Daily: 11:00 AM – 11:00 PM"
+                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+
+                {/* Store Address */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Store Address</label>
+                  <textarea
+                    rows={2}
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="Shop No, Street, Area, City - PIN"
+                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
               </div>
             )}
           </div>
 
-          {/* Delivery Platforms: Zomato, Swiggy, Ownlly */}
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-            <div>
-              <div className="text-xs font-bold text-slate-800">Also Available On (Public Menu Badges)</div>
-              <p className="text-[11px] text-slate-400">
-                Enable platforms to show badges on your external menu link. Add a store URL to make them clickable.
-              </p>
-            </div>
-
-            {/* Zomato */}
-            <div className="space-y-1.5">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={availableOnZomato}
-                  onChange={(e) => setAvailableOnZomato(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
-                />
-                Available on Zomato
-              </label>
-              {availableOnZomato && (
-                <input
-                  type="url"
-                  value={zomatoLink}
-                  onChange={(e) => setZomatoLink(e.target.value)}
-                  placeholder="https://www.zomato.com/... (optional)"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400"
-                />
-              )}
-            </div>
-
-            {/* Swiggy */}
-            <div className="space-y-1.5">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={availableOnSwiggy}
-                  onChange={(e) => setAvailableOnSwiggy(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500"
-                />
-                Available on Swiggy
-              </label>
-              {availableOnSwiggy && (
-                <input
-                  type="url"
-                  value={swiggyLink}
-                  onChange={(e) => setSwiggyLink(e.target.value)}
-                  placeholder="https://www.swiggy.com/... (optional)"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
-                />
-              )}
-            </div>
-
-            {/* Ownlly */}
-            <div className="space-y-1.5">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={availableOnOwnlly}
-                  onChange={(e) => setAvailableOnOwnlly(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                Available on Ownlly
-              </label>
-              {availableOnOwnlly && (
-                <input
-                  type="url"
-                  value={ownllyLink}
-                  onChange={(e) => setOwnllyLink(e.target.value)}
-                  placeholder="https://ownlly.com/... (optional)"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                />
-              )}
-            </div>
-          </div>
-
-          {/* Public Digital Menu Share Box (Never shows localhost) */}
-          <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200/80 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-teal-900">Public Digital Menu Link</div>
-                <div className="text-[11px] text-teal-700 truncate">{resolvePublicMenuUrl(publicUrl)}</div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const url = resolvePublicMenuUrl(publicUrl);
-                    navigator.clipboard?.writeText(url);
-                    toast.success('Public menu link copied!');
-                  }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 hover:bg-teal-100 text-xs font-bold transition"
+          {/* ── 2. Live Store Status & Public Menu Link ── */}
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSection('live')}
+              className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={clsx(
+                    'w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0',
+                    storeStatus === 'open'
+                      ? 'bg-emerald-50 text-emerald-600'
+                      : 'bg-rose-50 text-rose-600'
+                  )}
                 >
-                  <Copy size={12} />
-                  Copy
-                </button>
-                <a
-                  href={resolvePublicMenuUrl(publicUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold transition"
+                  <Globe size={18} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-slate-800">
+                      Live Status &amp; Public Menu
+                    </span>
+                    <span
+                      className={clsx(
+                        'text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full',
+                        storeStatus === 'open'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-rose-100 text-rose-700'
+                      )}
+                    >
+                      {storeStatus === 'open' ? 'Open' : 'Paused'}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-400 truncate">
+                    Temporary close alert, WhatsApp ordering &amp; shareable menu URL
+                  </div>
+                </div>
+              </div>
+              <ChevronDown
+                size={18}
+                className={clsx(
+                  'text-slate-400 transition-transform duration-200 flex-shrink-0',
+                  openSection === 'live' && 'rotate-180 text-[#0D9488]'
+                )}
+              />
+            </button>
+
+            {openSection === 'live' && (
+              <div className="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4">
+                {/* Live Store Availability Status */}
+                <div
+                  className={clsx(
+                    'p-3.5 rounded-xl border space-y-2.5 transition',
+                    storeStatus === 'open'
+                      ? 'bg-emerald-50/60 border-emerald-200/80'
+                      : 'bg-rose-50/70 border-rose-200'
+                  )}
                 >
-                  <ExternalLink size={12} />
-                  Open
-                </a>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <AlertTriangle
+                        size={14}
+                        className={storeStatus === 'open' ? 'text-emerald-600' : 'text-rose-600'}
+                      />
+                      Live Store Status (Public Menu Alert)
+                    </label>
+                    <span
+                      className={clsx(
+                        'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full',
+                        storeStatus === 'open'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-rose-100 text-rose-700'
+                      )}
+                    >
+                      {storeStatus === 'open' ? 'Accepting Orders' : 'Orders Paused'}
+                    </span>
+                  </div>
+
+                  <select
+                    value={storeStatus}
+                    onChange={(e) => setStoreStatus(e.target.value as StoreStatus)}
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium text-slate-800"
+                  >
+                    <option value="open">Open — Accepting Orders Normally</option>
+                    <option value="closed_today">Closed Today</option>
+                    <option value="temp_closed">Temporarily Closed</option>
+                    <option value="staff_issue">Closed — Staff Issue</option>
+                    <option value="high_demand">Paused — High Demand / Kitchen Busy</option>
+                    <option value="holiday">Closed — Holiday / Festival</option>
+                  </select>
+
+                  {storeStatus !== 'open' && (
+                    <input
+                      type="text"
+                      value={storeStatusNote}
+                      onChange={(e) => setStoreStatusNote(e.target.value)}
+                      placeholder="Optional note (e.g. Will reopen tomorrow at 11 AM)"
+                      className="w-full px-3.5 py-2 text-xs bg-white border border-rose-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-400"
+                    />
+                  )}
+                </div>
+
+                {/* WhatsApp Order Link / Number */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
+                    <MessageCircle size={13} className="text-[#25D366]" />
+                    WhatsApp Order Link or Number
+                  </label>
+                  <input
+                    type="text"
+                    value={whatsappLink}
+                    onChange={(e) => setWhatsappLink(e.target.value)}
+                    placeholder="e.g. https://wa.me/917439682218 or 7439682218"
+                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Used when customers tap &quot;Send Order on WhatsApp&quot;. Falls back to Store Phone if empty.
+                  </p>
+                </div>
+
+                {/* Public Digital Menu Share Box */}
+                <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200/80 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-teal-900">Public Digital Menu Link</div>
+                      <div className="text-[11px] text-teal-700 truncate">
+                        {resolvePublicMenuUrl(publicUrl)}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = resolvePublicMenuUrl(publicUrl);
+                          navigator.clipboard?.writeText(url);
+                          toast.success('Public menu link copied!');
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 hover:bg-teal-100 text-xs font-bold transition"
+                      >
+                        <Copy size={12} />
+                        Copy
+                      </button>
+                      <a
+                        href={resolvePublicMenuUrl(publicUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold transition"
+                      >
+                        <ExternalLink size={12} />
+                        Open
+                      </a>
+                    </div>
+                  </div>
+                  <input
+                    type="url"
+                    value={publicUrl}
+                    onChange={(e) => setPublicUrl(e.target.value)}
+                    placeholder="https://chinebadam-pos.vercel.app"
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-teal-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
               </div>
-            </div>
-            <input
-              type="url"
-              value={publicUrl}
-              onChange={(e) => setPublicUrl(e.target.value)}
-              placeholder="https://chinebadam-pos.vercel.app"
-              className="w-full px-3 py-1.5 text-xs bg-white border border-teal-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
-            />
+            )}
           </div>
 
-          {/* Store Address */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Store Address</label>
-            <textarea
-              rows={2}
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="Shop No, Street, Area, City - PIN"
-              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-            />
-          </div>
-
-          {/* Billing Tax & FSSAI Options */}
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={gstEnabled}
-                  onChange={(e) => setGstEnabled(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
-                />
-                Enable GST / Tax on Orders &amp; Bills
-              </label>
-              <span className="text-[11px] text-slate-400">
-                {gstEnabled ? 'GST is active' : 'GST hidden from POS & bills'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className={clsx(!gstEnabled && 'opacity-50')}>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Store GST Number (GSTIN)
-                </label>
-                <input
-                  type="text"
-                  disabled={!gstEnabled}
-                  value={gstNumber}
-                  onChange={(e) => setGstNumber(e.target.value)}
-                  placeholder="e.g. 19ABCDE1234F1Z5"
-                  className="w-full px-3.5 py-2 text-sm uppercase bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
-                />
+          {/* ── 3. Special Offers & Promos ── */}
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSection('offers')}
+              className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
+                  <Tag size={18} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-slate-800">Special Offers &amp; Promos</span>
+                    {activeOffersCount > 0 && (
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                        {activeOffersCount} Active
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-400 truncate">
+                    Side-rail offer cards on desktop &amp; promo strip on mobile
+                  </div>
+                </div>
               </div>
-              <div className={clsx(!gstEnabled && 'opacity-50')}>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Default GST / Tax (%)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  step="0.5"
-                  disabled={!gstEnabled}
-                  required={gstEnabled}
-                  value={taxRate}
-                  onChange={(e) => setTaxRate(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* FSSAI & Currency */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Store FSSAI Number
-              </label>
-              <input
-                type="text"
-                value={fssaiNumber}
-                onChange={(e) => setFssaiNumber(e.target.value)}
-                placeholder="e.g. 12824019001234"
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+              <ChevronDown
+                size={18}
+                className={clsx(
+                  'text-slate-400 transition-transform duration-200 flex-shrink-0',
+                  openSection === 'offers' && 'rotate-180 text-[#0D9488]'
+                )}
               />
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showFssaiOnBill}
-                  onChange={(e) => setShowFssaiOnBill(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
-                />
-                Include FSSAI No. on printed bills by default
-              </label>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Currency</label>
-              <input
-                type="text"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
+            </button>
+
+            {openSection === 'offers' && (
+              <div className="px-5 pb-5 pt-2 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500">
+                    Add discounts, combos, or coupon codes shown live on your public menu.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOffers((prev) => [
+                        ...prev,
+                        {
+                          id: `offer_${Date.now()}`,
+                          badge: 'HOT OFFER',
+                          title: '',
+                          subtitle: '',
+                          code: '',
+                          active: true,
+                        },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition flex-shrink-0"
+                  >
+                    <Plus size={13} />
+                    Add Offer
+                  </button>
+                </div>
+
+                {offers.length === 0 ? (
+                  <div className="text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                    No offers added yet. Click &quot;Add Offer&quot; to create one.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {offers.map((offer, idx) => (
+                      <div
+                        key={offer.id}
+                        className="p-3 rounded-xl bg-amber-50/40 border border-amber-200/80 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={offer.active}
+                              onChange={(e) =>
+                                setOffers((prev) =>
+                                  prev.map((o, i) =>
+                                    i === idx ? { ...o, active: e.target.checked } : o
+                                  )
+                                )
+                              }
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                            />
+                            Active
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setOffers((prev) => prev.filter((_, i) => i !== idx))}
+                            className="text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 transition"
+                            title="Remove offer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={offer.badge}
+                            onChange={(e) =>
+                              setOffers((prev) =>
+                                prev.map((o, i) =>
+                                  i === idx ? { ...o, badge: e.target.value } : o
+                                )
+                              )
+                            }
+                            placeholder="Badge (e.g. FLAT 20% OFF)"
+                            className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 font-bold uppercase"
+                          />
+                          <input
+                            type="text"
+                            value={offer.code || ''}
+                            onChange={(e) =>
+                              setOffers((prev) =>
+                                prev.map((o, i) =>
+                                  i === idx ? { ...o, code: e.target.value } : o
+                                )
+                              )
+                            }
+                            placeholder="Coupon / Note (e.g. CB20)"
+                            className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 uppercase"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={offer.title}
+                          onChange={(e) =>
+                            setOffers((prev) =>
+                              prev.map((o, i) =>
+                                i === idx ? { ...o, title: e.target.value } : o
+                              )
+                            )
+                          }
+                          placeholder="Offer Headline (e.g. Free Cold Drink on orders above ₹299)"
+                          className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 font-semibold"
+                        />
+                        <input
+                          type="text"
+                          value={offer.subtitle}
+                          onChange={(e) =>
+                            setOffers((prev) =>
+                              prev.map((o, i) =>
+                                i === idx ? { ...o, subtitle: e.target.value } : o
+                              )
+                            )
+                          }
+                          placeholder="Short details (e.g. Valid on WhatsApp direct orders today)"
+                          className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="pt-2 flex justify-end">
+          {/* ── 4. Delivery Platforms & Google Reviews ── */}
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSection('platforms')}
+              className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0">
+                  <Sparkles size={18} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-slate-800">
+                      Platforms &amp; Google Reviews
+                    </span>
+                    {enabledPlatformsCount > 0 && (
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                        {enabledPlatformsCount} Enabled
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-400 truncate">
+                    Zomato, Swiggy, Ownlly, Pluxee / Sodexo &amp; Google rating badge
+                  </div>
+                </div>
+              </div>
+              <ChevronDown
+                size={18}
+                className={clsx(
+                  'text-slate-400 transition-transform duration-200 flex-shrink-0',
+                  openSection === 'platforms' && 'rotate-180 text-[#0D9488]'
+                )}
+              />
+            </button>
+
+            {openSection === 'platforms' && (
+              <div className="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4">
+                {/* Platforms */}
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                  <div className="text-xs font-bold text-slate-800">Also Available On</div>
+
+                  {/* Zomato */}
+                  <div className="space-y-1.5">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={availableOnZomato}
+                        onChange={(e) => setAvailableOnZomato(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                      />
+                      Available on Zomato
+                    </label>
+                    {availableOnZomato && (
+                      <input
+                        type="url"
+                        value={zomatoLink}
+                        onChange={(e) => setZomatoLink(e.target.value)}
+                        placeholder="https://www.zomato.com/... (optional)"
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400"
+                      />
+                    )}
+                  </div>
+
+                  {/* Swiggy */}
+                  <div className="space-y-1.5">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={availableOnSwiggy}
+                        onChange={(e) => setAvailableOnSwiggy(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500"
+                      />
+                      Available on Swiggy
+                    </label>
+                    {availableOnSwiggy && (
+                      <input
+                        type="url"
+                        value={swiggyLink}
+                        onChange={(e) => setSwiggyLink(e.target.value)}
+                        placeholder="https://www.swiggy.com/... (optional)"
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+                      />
+                    )}
+                  </div>
+
+                  {/* Ownlly */}
+                  <div className="space-y-1.5">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={availableOnOwnlly}
+                        onChange={(e) => setAvailableOnOwnlly(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      Available on Ownlly
+                    </label>
+                    {availableOnOwnlly && (
+                      <input
+                        type="url"
+                        value={ownllyLink}
+                        onChange={(e) => setOwnllyLink(e.target.value)}
+                        placeholder="https://ownlly.com/... (optional)"
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                      />
+                    )}
+                  </div>
+
+                  {/* Sodexo / Pluxee */}
+                  <div className="space-y-1">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={availableOnPluxee}
+                        onChange={(e) => setAvailableOnPluxee(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      Sodexo / Pluxee Available (Meal Card Accepted)
+                    </label>
+                  </div>
+                </div>
+
+                {/* Google Review Link, Rating & Count */}
+                <div className="space-y-2.5 pt-1">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
+                      <Star size={13} className="text-amber-500 fill-amber-400" />
+                      Google Review Link (optional)
+                    </label>
+                    <input
+                      type="url"
+                      value={googleReviewLink}
+                      onChange={(e) => setGoogleReviewLink(e.target.value)}
+                      placeholder="https://g.page/r/.../review"
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                        Google Rating
+                      </label>
+                      <input
+                        type="text"
+                        value={googleRating}
+                        onChange={(e) => setGoogleRating(e.target.value)}
+                        placeholder="4.8"
+                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                        Total Reviews
+                      </label>
+                      <input
+                        type="text"
+                        value={googleReviewCount}
+                        onChange={(e) => setGoogleReviewCount(e.target.value)}
+                        placeholder="19"
+                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── 5. Billing, GST & FSSAI ── */}
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSection('billing')}
+              className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center flex-shrink-0">
+                  <Receipt size={18} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-slate-800">Billing, GST &amp; FSSAI</span>
+                    <span
+                      className={clsx(
+                        'text-[10px] font-extrabold px-2 py-0.5 rounded-full',
+                        gstEnabled ? 'bg-teal-100 text-teal-800' : 'bg-slate-100 text-slate-500'
+                      )}
+                    >
+                      {gstEnabled ? `GST ${taxRate}%` : 'GST Off'}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-400 truncate">
+                    GST toggle, GSTIN, tax %, FSSAI number &amp; currency
+                  </div>
+                </div>
+              </div>
+              <ChevronDown
+                size={18}
+                className={clsx(
+                  'text-slate-400 transition-transform duration-200 flex-shrink-0',
+                  openSection === 'billing' && 'rotate-180 text-[#0D9488]'
+                )}
+              />
+            </button>
+
+            {openSection === 'billing' && (
+              <div className="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4">
+                {/* Billing Tax Options */}
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={gstEnabled}
+                        onChange={(e) => setGstEnabled(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
+                      />
+                      Enable GST / Tax on Orders &amp; Bills
+                    </label>
+                    <span className="text-[11px] text-slate-400">
+                      {gstEnabled ? 'GST is active' : 'GST hidden from POS & bills'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className={clsx(!gstEnabled && 'opacity-50')}>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                        Store GST Number (GSTIN)
+                      </label>
+                      <input
+                        type="text"
+                        disabled={!gstEnabled}
+                        value={gstNumber}
+                        onChange={(e) => setGstNumber(e.target.value)}
+                        placeholder="e.g. 19ABCDE1234F1Z5"
+                        className="w-full px-3.5 py-2 text-sm uppercase bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
+                      />
+                    </div>
+                    <div className={clsx(!gstEnabled && 'opacity-50')}>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                        Default GST / Tax (%)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={50}
+                        step="0.5"
+                        disabled={!gstEnabled}
+                        required={gstEnabled}
+                        value={taxRate}
+                        onChange={(e) => setTaxRate(e.target.value)}
+                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* FSSAI & Currency */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Store FSSAI Number
+                    </label>
+                    <input
+                      type="text"
+                      value={fssaiNumber}
+                      onChange={(e) => setFssaiNumber(e.target.value)}
+                      placeholder="e.g. 12824019001234"
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showFssaiOnBill}
+                        onChange={(e) => setShowFssaiOnBill(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
+                      />
+                      Include FSSAI No. on printed bills by default
+                    </label>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Currency</label>
+                    <input
+                      type="text"
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value)}
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Global Save Store Settings Bar */}
+          <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm flex items-center justify-between gap-3">
+            <span className="text-xs text-slate-500">
+              Changes across all sections are saved together.
+            </span>
             <button
               type="submit"
               disabled={savingStore || uploadingLogo}
-              className="px-5 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] disabled:bg-teal-300 text-white text-xs font-semibold transition shadow-sm"
+              className="px-5 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] disabled:bg-teal-300 text-white text-xs font-bold transition shadow-sm flex-shrink-0"
             >
               {savingStore ? 'Saving...' : 'Save Store Settings'}
             </button>

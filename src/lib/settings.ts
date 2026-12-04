@@ -31,6 +31,7 @@ export interface StoreSettings {
   swiggyLink: string;
   availableOnOwnlly: boolean;
   ownllyLink: string;
+  availableOnPluxee: boolean;
   gstEnabled: boolean;
   gstNumber: string;
   fssaiNumber: string;
@@ -60,6 +61,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   swiggyLink: '',
   availableOnOwnlly: false,
   ownllyLink: '',
+  availableOnPluxee: false,
   gstEnabled: true,
   gstNumber: '',
   fssaiNumber: '',
