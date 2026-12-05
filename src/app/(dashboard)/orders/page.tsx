@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, FormEvent } from 'react';
 import Link from 'next/link';
 import { getToken } from '@/lib/auth';
-import { getOrders, deleteOrder } from '@/lib/api';
+import { getOrders, updateOrder, deleteOrder } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
 import { ThermalReceiptModal, type ReceiptData } from '@/components/ThermalReceiptModal';
 import { loadStoreSettings } from '@/lib/settings';
-import type { Order } from '@/types';
+import type { Order, OrderStatus } from '@/types';
 import clsx from 'clsx';
 import {
   Search,
@@ -20,9 +20,19 @@ import {
   Zap,
   Monitor,
   Clock,
+  Edit3,
+  X,
 } from 'lucide-react';
 
 const PAGE_SIZE = 10;
+
+const ORDER_STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
+  { value: 'Served', label: 'Served' },
+  { value: 'Hold', label: 'Hold' },
+  { value: 'InKitchen', label: 'In Kitchen' },
+  { value: 'WaitList', label: 'Wait List' },
+  { value: 'Ready', label: 'Ready' },
+];
 
 function getTodayStr() {
   const d = new Date();
@@ -35,14 +45,29 @@ function getYesterdayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function toDatetimeLocalValue(iso?: string) {
+  const d = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export default function OrdersListPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
-  const [sourceFilter, setSourceFilter] = useState<'All' | 'Website' | 'POS'>('All');
+  const [sourceFilter, setSourceFilter] = useState<'All' | 'Website' | 'POS' | 'Hold'>('All');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
+
+  // Edit Order Modal (Date & Status)
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [editStatus, setEditStatus] = useState<OrderStatus>('Served');
+  const [editPaymentStatus, setEditPaymentStatus] = useState<'Paid' | 'Unpaid'>('Paid');
+  const [editPaymentMethod, setEditPaymentMethod] = useState<'Cash' | 'Scan' | 'Card'>('Cash');
+  const [editDateTime, setEditDateTime] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const token = getToken() ?? '';
   const toast = useToast();
@@ -69,7 +94,8 @@ export default function OrdersListPage() {
     const matchSource =
       sourceFilter === 'All' ||
       (sourceFilter === 'Website' && isWebsiteOrder(o)) ||
-      (sourceFilter === 'POS' && !isWebsiteOrder(o));
+      (sourceFilter === 'POS' && !isWebsiteOrder(o)) ||
+      (sourceFilter === 'Hold' && o.status === 'Hold');
 
     const q = search.trim().toLowerCase();
     const matchSearch =
@@ -89,6 +115,54 @@ export default function OrdersListPage() {
     .reduce((s, o) => s + Number(o.total || 0), 0);
   const websiteCount = orders.filter(isWebsiteOrder).length;
   const posCount = orders.length - websiteCount;
+  const heldCount = orders.filter((o) => o.status === 'Hold').length;
+
+  async function handleQuickStatusChange(o: Order, nextStatus: OrderStatus) {
+    try {
+      const updated = await updateOrder(token, o.id, { status: nextStatus });
+      setOrders((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      toast.success(`Order ${o.orderNumber} status changed to ${nextStatus}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to update status');
+    }
+  }
+
+  function openEditModal(o: Order) {
+    setEditingOrder(o);
+    setEditStatus(o.status || 'Served');
+    setEditPaymentStatus(o.paymentStatus === 'Unpaid' ? 'Unpaid' : 'Paid');
+    setEditPaymentMethod(
+      o.paymentMethod === 'Scan' || o.paymentMethod === 'Card' ? o.paymentMethod : 'Cash'
+    );
+    setEditDateTime(toDatetimeLocalValue(o.createdAt));
+  }
+
+  async function handleSaveEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editingOrder) return;
+    setSavingEdit(true);
+    try {
+      const payload: Parameters<typeof updateOrder>[2] = {
+        status: editStatus,
+        paymentStatus: editPaymentStatus,
+        paymentMethod: editPaymentMethod,
+      };
+      if (editDateTime) {
+        const parsed = new Date(editDateTime);
+        if (!Number.isNaN(parsed.getTime())) {
+          payload.createdAt = parsed.toISOString();
+        }
+      }
+      await updateOrder(token, editingOrder.id, payload);
+      setEditingOrder(null);
+      toast.success(`Updated order ${editingOrder.orderNumber}`);
+      await loadOrders();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update order');
+    } finally {
+      setSavingEdit(false);
+    }
+  }
 
   async function handleDelete(o: Order) {
     if (!confirm(`Delete order ${o.orderNumber}?`)) return;
@@ -142,7 +216,7 @@ export default function OrdersListPage() {
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-800">Orders</h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              All counter POS &amp; website orders with bill printing
+              All counter POS &amp; website orders with status, date editing &amp; bill printing
             </p>
           </div>
         </div>
@@ -192,8 +266,8 @@ export default function OrdersListPage() {
             />
           </div>
 
-          <div className="flex gap-1.5">
-            {(['All', 'Website', 'POS'] as const).map((src) => (
+          <div className="flex flex-wrap gap-1.5">
+            {(['All', 'Website', 'POS', 'Hold'] as const).map((src) => (
               <button
                 key={src}
                 type="button"
@@ -206,12 +280,14 @@ export default function OrdersListPage() {
                   sourceFilter === src
                     ? src === 'Website'
                       ? 'bg-indigo-600 text-white border-indigo-600'
+                      : src === 'Hold'
+                      ? 'bg-amber-600 text-white border-amber-600'
                       : 'bg-[#0D9488] text-white border-[#0D9488]'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                 )}
               >
                 {src === 'Website' && <Globe size={12} />}
-                {src}
+                {src === 'Hold' ? `Held (${heldCount})` : src}
               </button>
             ))}
           </div>
@@ -340,11 +416,29 @@ export default function OrdersListPage() {
                       </div>
                     </div>
 
-                    <div className="text-right">
+                    <div className="text-right flex flex-col items-end gap-1">
                       <div className="text-base font-extrabold text-slate-900">
                         ₹{Number(o.total || 0).toFixed(2)}
                       </div>
-                      <div className="text-[11px] text-slate-400">{o.status}</div>
+                      <select
+                        value={o.status}
+                        onChange={(e) => handleQuickStatusChange(o, e.target.value as OrderStatus)}
+                        aria-label={`Change status for ${o.orderNumber}`}
+                        className={clsx(
+                          'text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-500',
+                          o.status === 'Hold' && 'bg-amber-50 border-amber-300 text-amber-800',
+                          o.status === 'Served' && 'bg-emerald-50 border-emerald-200 text-emerald-700',
+                          o.status === 'InKitchen' && 'bg-teal-50 border-teal-200 text-teal-800',
+                          o.status === 'WaitList' && 'bg-orange-50 border-orange-200 text-orange-700',
+                          o.status === 'Ready' && 'bg-violet-50 border-violet-200 text-violet-700'
+                        )}
+                      >
+                        {ORDER_STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
@@ -354,7 +448,15 @@ export default function OrdersListPage() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center justify-end gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(o)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
+                    >
+                      <Edit3 size={13} />
+                      Edit Date / Status
+                    </button>
                     <button
                       type="button"
                       onClick={() => openBill(o)}
@@ -385,6 +487,110 @@ export default function OrdersListPage() {
           onPageChange={setPage}
         />
       </div>
+
+      {/* Edit Order Date & Status Modal */}
+      {editingOrder && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-800">
+                  Edit Order {editingOrder.orderNumber}
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Change order date/time, status, or payment details
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingOrder(null)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Order Date &amp; Time
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={editDateTime}
+                  onChange={(e) => setEditDateTime(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Order Status
+                </label>
+                <select
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as OrderStatus)}
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  {ORDER_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Payment Status
+                  </label>
+                  <select
+                    value={editPaymentStatus}
+                    onChange={(e) => setEditPaymentStatus(e.target.value as 'Paid' | 'Unpaid')}
+                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  >
+                    <option value="Paid">Paid</option>
+                    <option value="Unpaid">Unpaid</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Payment Method
+                  </label>
+                  <select
+                    value={editPaymentMethod}
+                    onChange={(e) => setEditPaymentMethod(e.target.value as 'Cash' | 'Scan' | 'Card')}
+                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="Scan">UPI</option>
+                    <option value="Card">Card</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingOrder(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] disabled:bg-teal-300 text-white text-xs font-semibold"
+                >
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <ThermalReceiptModal receipt={receiptData} onClose={() => setReceiptData(null)} />
     </div>

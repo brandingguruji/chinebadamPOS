@@ -43,8 +43,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (queryDoc.items || []).reduce((s: number, i: any) => s + Number(i.unitPrice || 0) * Number(i.quantity || 1), 0).toFixed(2)
     );
-    const tax = parseFloat(((subtotal * taxRate) / 100).toFixed(2));
-    const total = parseFloat((subtotal + tax).toFixed(2));
+    const discount = Math.min(subtotal, Math.max(0, Number(queryDoc.discount || 0)));
+    const discountedSubtotal = Math.max(0, parseFloat((subtotal - discount).toFixed(2)));
+    const tax = parseFloat(((discountedSubtotal * taxRate) / 100).toFixed(2));
+    const total = parseFloat((discountedSubtotal + tax).toFixed(2));
 
     const orderCount = await OrderModel.countDocuments();
     const orderNumber = `#F${String(orderCount + 27).padStart(4, '0')}`;
@@ -63,6 +65,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       paymentStatus: 'Paid',
       items: queryDoc.items || [],
       subtotal,
+      discount,
+      couponCode: queryDoc.couponCode || '',
       tax,
       donation: 0,
       total,

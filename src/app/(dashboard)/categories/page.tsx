@@ -6,6 +6,7 @@ import { getCategories, createCategory, updateCategory, deleteCategory } from '@
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
 import type { Category } from '@/types';
+import { normalizeImageUrl } from '@/lib/images';
 import { Plus, Edit3, Trash2, Check, X, Tags, Search, Image as ImageIcon } from 'lucide-react';
 
 const PAGE_SIZE = 10;
@@ -145,7 +146,7 @@ export default function CategoriesPage() {
               type="url"
               value={newImage}
               onChange={(e) => setNewImage(e.target.value)}
-              placeholder="Image URL (optional)"
+              placeholder="Image URL or Google Drive link (optional)"
               className="w-full pl-9 pr-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
             />
           </div>
@@ -196,7 +197,7 @@ export default function CategoriesPage() {
                     <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#0D9488] border border-slate-100 flex items-center justify-center overflow-hidden flex-shrink-0">
                       {(isEditing ? editingImage : cat.image) ? (
                         <img
-                          src={isEditing ? editingImage : cat.image}
+                          src={normalizeImageUrl(isEditing ? editingImage : cat.image, 160)}
                           alt={cat.name}
                           className="w-full h-full object-cover"
                         />
@@ -218,7 +219,7 @@ export default function CategoriesPage() {
                           type="url"
                           value={editingImage}
                           onChange={(e) => setEditingImage(e.target.value)}
-                          placeholder="Image URL (optional)"
+                          placeholder="Image URL or Google Drive link (optional)"
                           className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-teal-400"
                         />
                       </div>

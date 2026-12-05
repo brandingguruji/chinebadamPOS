@@ -30,8 +30,12 @@ export async function POST(request: NextRequest) {
     const subtotal = parseFloat(
       enrichedItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0).toFixed(2)
     );
+    const couponCode = String(body.couponCode ?? '').trim().toUpperCase();
+    const discount = couponCode
+      ? Math.min(subtotal, Math.max(0, parseFloat((Number(body.discount) || 0).toFixed(2))))
+      : 0;
     const tax = 0;
-    const total = subtotal;
+    const total = Math.max(0, parseFloat((subtotal - discount).toFixed(2)));
 
     const count = await OrderQueryModel.countDocuments();
     const queryNumber = `#Q${String(count + 101).padStart(4, '0')}`;
@@ -44,6 +48,8 @@ export async function POST(request: NextRequest) {
       note: String(body.note ?? '').trim(),
       items: enrichedItems,
       subtotal,
+      discount,
+      couponCode,
       tax,
       total,
       status: 'Pending',

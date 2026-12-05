@@ -962,6 +962,12 @@ export default function QuickPOSPage() {
                           <div className="text-xs text-slate-700 font-medium mt-1">
                             {q.items.map((i) => `${i.quantity}x ${i.dishName}`).join(', ')}
                           </div>
+                          {q.couponCode && (
+                            <div className="text-[11px] font-bold text-emerald-700 mt-0.5">
+                              Coupon: {q.couponCode}
+                              {Number(q.discount || 0) > 0 ? ` (-₹${Number(q.discount).toFixed(0)})` : ''}
+                            </div>
+                          )}
                           {q.note && (
                             <div className="text-[11px] text-amber-700 mt-0.5">Note: {q.note}</div>
                           )}

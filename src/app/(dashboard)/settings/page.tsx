@@ -718,6 +718,10 @@ export default function SettingsPage() {
                           title: '',
                           subtitle: '',
                           code: '',
+                          discountType: 'percent',
+                          discountValue: 10,
+                          minOrderAmount: 0,
+                          firstOrderOnly: false,
                           active: true,
                         },
                       ])
@@ -819,6 +823,74 @@ export default function SettingsPage() {
                           placeholder="Short details (e.g. Valid on WhatsApp direct orders today)"
                           className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400"
                         />
+
+                        {/* Coupon Validation & Discount Rules */}
+                        <div className="pt-1.5 border-t border-amber-200/60 space-y-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <select
+                              value={offer.discountType || 'none'}
+                              onChange={(e) =>
+                                setOffers((prev) =>
+                                  prev.map((o, i) =>
+                                    i === idx
+                                      ? { ...o, discountType: e.target.value as 'none' | 'percent' | 'flat' }
+                                      : o
+                                  )
+                                )
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 font-medium"
+                            >
+                              <option value="none">Banner Only (No Discount)</option>
+                              <option value="percent">% Off Cart</option>
+                              <option value="flat">Flat ₹ Off Cart</option>
+                            </select>
+                            <input
+                              type="number"
+                              min={0}
+                              max={offer.discountType === 'percent' ? 100 : undefined}
+                              disabled={!offer.discountType || offer.discountType === 'none'}
+                              value={offer.discountValue ?? 0}
+                              onChange={(e) =>
+                                setOffers((prev) =>
+                                  prev.map((o, i) =>
+                                    i === idx ? { ...o, discountValue: Number(e.target.value) || 0 } : o
+                                  )
+                                )
+                              }
+                              placeholder={offer.discountType === 'percent' ? 'Discount %' : 'Discount ₹'}
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:bg-slate-100 disabled:text-slate-400"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              value={offer.minOrderAmount ?? 0}
+                              onChange={(e) =>
+                                setOffers((prev) =>
+                                  prev.map((o, i) =>
+                                    i === idx ? { ...o, minOrderAmount: Number(e.target.value) || 0 } : o
+                                  )
+                                )
+                              }
+                              placeholder="Min Order (₹)"
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400"
+                            />
+                          </div>
+                          <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(offer.firstOrderOnly)}
+                              onChange={(e) =>
+                                setOffers((prev) =>
+                                  prev.map((o, i) =>
+                                    i === idx ? { ...o, firstOrderOnly: e.target.checked } : o
+                                  )
+                                )
+                              }
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                            />
+                            First Order Only (validates customer phone against previous orders)
+                          </label>
+                        </div>
                       </div>
                     ))}
                   </div>

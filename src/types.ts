@@ -51,6 +51,8 @@ export interface Order {
   pickupTime?: string;
   items: OrderItem[];
   subtotal: number;
+  discount?: number;
+  couponCode?: string;
   tax: number;
   donation: number;
   total: number;
@@ -165,6 +167,8 @@ export interface OrderQuery {
   note?: string;
   items: OrderItem[];
   subtotal: number;
+  discount?: number;
+  couponCode?: string;
   tax: number;
   total: number;
   status: OrderQueryStatus;

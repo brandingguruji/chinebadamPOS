@@ -7,6 +7,10 @@ export interface StoreOffer {
   subtitle: string;
   badge: string;
   code?: string;
+  discountType?: 'none' | 'percent' | 'flat';
+  discountValue?: number;
+  minOrderAmount?: number;
+  firstOrderOnly?: boolean;
   active: boolean;
 }
 

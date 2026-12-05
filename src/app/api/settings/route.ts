@@ -113,14 +113,35 @@ export async function PUT(request: NextRequest) {
       offers: Array.isArray(body.offers)
         ? body.offers
             .filter((o: { title?: string }) => String(o?.title ?? '').trim().length > 0)
-            .map((o: { id?: string; title?: string; subtitle?: string; badge?: string; code?: string; active?: boolean }, idx: number) => ({
-              id: String(o.id || `offer_${Date.now()}_${idx}`),
-              title: String(o.title ?? '').trim(),
-              subtitle: String(o.subtitle ?? '').trim(),
-              badge: String(o.badge ?? 'OFFER').trim().toUpperCase() || 'OFFER',
-              code: String(o.code ?? '').trim().toUpperCase(),
-              active: o.active !== false,
-            }))
+            .map((o: {
+              id?: string;
+              title?: string;
+              subtitle?: string;
+              badge?: string;
+              code?: string;
+              discountType?: string;
+              discountValue?: number | string;
+              minOrderAmount?: number | string;
+              firstOrderOnly?: boolean;
+              active?: boolean;
+            }, idx: number) => {
+              const dType =
+                o.discountType === 'percent' || o.discountType === 'flat' ? o.discountType : 'none';
+              const dVal = Math.max(0, Number(o.discountValue) || 0);
+              const minAmt = Math.max(0, Number(o.minOrderAmount) || 0);
+              return {
+                id: String(o.id || `offer_${Date.now()}_${idx}`),
+                title: String(o.title ?? '').trim(),
+                subtitle: String(o.subtitle ?? '').trim(),
+                badge: String(o.badge ?? 'OFFER').trim().toUpperCase() || 'OFFER',
+                code: String(o.code ?? '').trim().toUpperCase(),
+                discountType: dType,
+                discountValue: dType === 'percent' ? Math.min(100, dVal) : dVal,
+                minOrderAmount: minAmt,
+                firstOrderOnly: Boolean(o.firstOrderOnly),
+                active: o.active !== false,
+              };
+            })
         : [],
     };
 

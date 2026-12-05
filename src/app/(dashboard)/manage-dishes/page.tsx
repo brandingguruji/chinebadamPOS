@@ -16,6 +16,7 @@ import {
   deleteCategory,
 } from '@/lib/api';
 import type { Dish, Category } from '@/types';
+import { normalizeImageUrl } from '@/lib/images';
 import clsx from 'clsx';
 import { Plus, Search, Edit3, Trash2, X, CheckCircle2, Tags, Check, Download, Upload, FileSpreadsheet } from 'lucide-react';
 
@@ -554,7 +555,7 @@ export default function ManageDishesPage() {
             <div className="flex justify-center mb-3">
               <div className="w-20 h-20 rounded-full overflow-hidden bg-teal-50 border-2 border-slate-100 flex items-center justify-center">
                 {dish.image ? (
-                  <img src={dish.image} alt={dish.name} className="w-full h-full object-cover" />
+                  <img src={normalizeImageUrl(dish.image, 300)} alt={dish.name} className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-teal-600 text-2xl font-bold">{(dish.name || '?').charAt(0)}</span>
                 )}
@@ -668,12 +669,12 @@ export default function ManageDishesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Image URL (optional)</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Image URL or Google Drive Link (optional)</label>
                 <input
                   type="url"
                   value={image}
                   onChange={(e) => setImage(e.target.value)}
-                  placeholder="https://..."
+                  placeholder="https://drive.google.com/file/d/... or image URL"
                   className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
               </div>
@@ -788,7 +789,7 @@ export default function ManageDishesPage() {
                       ) : (
                         <div className="flex items-center gap-2 min-w-0">
                           {cat.image && (
-                            <img src={cat.image} alt={cat.name} className="w-7 h-7 rounded-lg object-cover border border-slate-200 flex-shrink-0" />
+                            <img src={normalizeImageUrl(cat.image, 120)} alt={cat.name} className="w-7 h-7 rounded-lg object-cover border border-slate-200 flex-shrink-0" />
                           )}
                           <span className="text-sm font-medium text-slate-700 truncate">{cat.name}</span>
                         </div>

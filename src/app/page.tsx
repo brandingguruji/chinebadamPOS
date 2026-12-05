@@ -30,7 +30,20 @@ interface PublicOffer {
   subtitle?: string;
   badge?: string;
   code?: string;
+  discountType?: 'none' | 'percent' | 'flat';
+  discountValue?: number;
+  minOrderAmount?: number;
+  firstOrderOnly?: boolean;
   active?: boolean;
+}
+
+interface AppliedCoupon {
+  code: string;
+  title: string;
+  discountType: 'none' | 'percent' | 'flat';
+  discountValue: number;
+  minOrderAmount: number;
+  discount: number;
 }
 
 interface PublicStore {
@@ -202,6 +215,10 @@ export default function PublicMenuPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [orderType, setOrderType] = useState<'Take Away' | 'Delivery' | 'Dine In'>('Take Away');
   const [customerNote, setCustomerNote] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponError, setCouponError] = useState('');
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -228,13 +245,32 @@ export default function PublicMenuPage() {
           headers: { 'Content-Type': 'application/json' },
           keepalive: true,
           body: JSON.stringify({ type: 'visit', visitorId: vid, date: todayKey, path: '/' }),
-        }).catch(() => { });
+        }).catch(() => {});
       }
-    } catch { }
+    } catch {}
   }, []);
 
   useEffect(() => {
-    fetch('/api/public/menu', { cache: 'no-store' })
+    const MENU_CACHE_KEY = 'chinebadam_public_menu_cache_v1';
+    let hasCached = false;
+
+    // 1. Instant paint from localStorage cache (0ms load on repeat visits)
+    try {
+      const cachedRaw = localStorage.getItem(MENU_CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && cached.store && Array.isArray(cached.dishes)) {
+          setStore(cached.store);
+          setCategories(cached.categories || []);
+          setDishes(cached.dishes || []);
+          setLoading(false);
+          hasCached = true;
+        }
+      }
+    } catch {}
+
+    // 2. Background refresh from CDN/DB to keep prices, status & offers fresh
+    fetch('/api/public/menu')
       .then((res) => {
         if (!res.ok) throw new Error('Failed to load menu');
         return res.json();
@@ -243,9 +279,22 @@ export default function PublicMenuPage() {
         setStore(data.store);
         setCategories(data.categories || []);
         setDishes(data.dishes || []);
+        try {
+          localStorage.setItem(
+            MENU_CACHE_KEY,
+            JSON.stringify({
+              store: data.store,
+              categories: data.categories || [],
+              dishes: data.dishes || [],
+              cachedAt: Date.now(),
+            })
+          );
+        } catch {}
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Unable to load menu right now.');
+        if (!hasCached) {
+          setError(err instanceof Error ? err.message : 'Unable to load menu right now.');
+        }
       })
       .finally(() => setLoading(false));
   }, []);
@@ -294,6 +343,81 @@ export default function PublicMenuPage() {
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0);
   const subtotal = cart.reduce((s, c) => s + Number(c.dish.price || 0) * c.quantity, 0);
 
+  // Live discount calculation based on appliedCoupon and current subtotal
+  const couponDiscount = useMemo(() => {
+    if (!appliedCoupon || subtotal <= 0) return 0;
+    if (appliedCoupon.minOrderAmount > 0 && subtotal < appliedCoupon.minOrderAmount) return 0;
+    if (appliedCoupon.discountType === 'percent' && appliedCoupon.discountValue > 0) {
+      return Math.min(subtotal, parseFloat(((subtotal * appliedCoupon.discountValue) / 100).toFixed(2)));
+    }
+    if (appliedCoupon.discountType === 'flat' && appliedCoupon.discountValue > 0) {
+      return Math.min(subtotal, parseFloat(appliedCoupon.discountValue.toFixed(2)));
+    }
+    return Math.min(subtotal, appliedCoupon.discount || 0);
+  }, [appliedCoupon, subtotal]);
+
+  const finalTotal = Math.max(0, parseFloat((subtotal - couponDiscount).toFixed(2)));
+
+  // Auto-clear coupon if cart becomes empty or drops below minimum order
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    if (subtotal <= 0) {
+      setAppliedCoupon(null);
+      setCouponError('');
+    } else if (appliedCoupon.minOrderAmount > 0 && subtotal < appliedCoupon.minOrderAmount) {
+      setCouponError(
+        `Add ₹${(appliedCoupon.minOrderAmount - subtotal).toFixed(0)} more to keep ${appliedCoupon.code} active.`
+      );
+      setAppliedCoupon(null);
+    }
+  }, [subtotal, appliedCoupon]);
+
+  async function handleApplyCoupon(codeOverride?: string) {
+    const code = (codeOverride ?? couponInput).trim().toUpperCase();
+    setCouponError('');
+    if (!code) {
+      setCouponError('Please enter a coupon code.');
+      return;
+    }
+    if (subtotal <= 0) {
+      setCouponError('Add items to your order first.');
+      return;
+    }
+
+    setValidatingCoupon(true);
+    try {
+      const res = await fetch('/api/public/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code,
+          subtotal,
+          phone: customerPhone.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.valid) {
+        setAppliedCoupon(null);
+        setCouponError(data.error || 'Invalid coupon code.');
+        return;
+      }
+      setAppliedCoupon({
+        code: data.code,
+        title: data.title,
+        discountType: data.discountType,
+        discountValue: data.discountValue,
+        minOrderAmount: data.minOrderAmount || 0,
+        discount: data.discount,
+      });
+      setCouponInput(data.code);
+      setCouponError('');
+    } catch {
+      setCouponError('Unable to validate coupon right now.');
+    } finally {
+      setValidatingCoupon(false);
+    }
+  }
+
   function handleSendWhatsApp() {
     if (cart.length === 0 || !store) return;
 
@@ -314,7 +438,16 @@ export default function PublicMenuPage() {
       lines.push(`${idx + 1}. ${c.quantity}x ${c.dish.name} — ₹${lineTotal}`);
     });
     lines.push('');
-    lines.push(`*Total: ₹${subtotal.toFixed(0)}*`);
+    if (appliedCoupon && couponDiscount > 0) {
+      lines.push(`Item Total: ₹${subtotal.toFixed(0)}`);
+      lines.push(`Coupon (${appliedCoupon.code}): -₹${couponDiscount.toFixed(0)}`);
+      lines.push(`*Final Total: ₹${finalTotal.toFixed(0)}*`);
+    } else {
+      if (appliedCoupon) {
+        lines.push(`Coupon Applied: ${appliedCoupon.code}`);
+      }
+      lines.push(`*Total: ₹${finalTotal.toFixed(0)}*`);
+    }
     if (customerNote.trim()) {
       lines.push(`Note: ${customerNote.trim()}`);
     }
@@ -330,6 +463,8 @@ export default function PublicMenuPage() {
         phone: customerPhone.trim(),
         orderType,
         note: customerNote.trim(),
+        couponCode: appliedCoupon?.code || '',
+        discount: couponDiscount,
         items: cart.map((c) => ({
           dishId: c.dish.id,
           dishName: c.dish.name,
@@ -337,7 +472,7 @@ export default function PublicMenuPage() {
           unitPrice: Number(c.dish.price || 0),
         })),
       }),
-    }).catch(() => { });
+    }).catch(() => {});
 
     const url = buildWhatsAppUrl(store.whatsappLink, store.phone, lines.join('\n'));
     if (!url) {
@@ -378,6 +513,7 @@ export default function PublicMenuPage() {
     : null;
   const isStoreClosed = Boolean(statusBanner);
   const activeOffers = (store.offers || []).filter((o) => o && o.active !== false && o.title);
+  const couponOffers = activeOffers.filter((o) => Boolean(o.code?.trim()));
 
   const CartPanelContent = (
     <div className="flex flex-col h-full">
@@ -499,9 +635,97 @@ export default function PublicMenuPage() {
           className="w-full px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
         />
 
-        <div className="flex items-center justify-between pt-1">
-          <span className="text-xs font-semibold text-slate-500">Item Total</span>
-          <span className="text-lg font-extrabold text-slate-900">₹{subtotal.toFixed(0)}</span>
+        {/* Coupon Code Input & 1-Tap Chips */}
+        {couponOffers.length > 0 && cart.length > 0 && (
+          <div className="space-y-2 pt-0.5">
+            {appliedCoupon ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Tag size={13} className="text-emerald-600 flex-shrink-0" />
+                  <span className="text-xs font-extrabold truncate">
+                    {appliedCoupon.code} applied
+                    {couponDiscount > 0 ? ` — Saved ₹${couponDiscount.toFixed(0)}` : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedCoupon(null);
+                    setCouponInput('');
+                    setCouponError('');
+                  }}
+                  className="text-emerald-700 hover:text-rose-600 p-0.5"
+                  aria-label="Remove coupon"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => {
+                      setCouponInput(e.target.value.toUpperCase());
+                      setCouponError('');
+                    }}
+                    placeholder="Enter coupon code"
+                    className="flex-1 px-3 py-1.5 text-xs uppercase bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
+                  />
+                  <button
+                    type="button"
+                    disabled={validatingCoupon || !couponInput.trim()}
+                    onClick={() => handleApplyCoupon()}
+                    className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold transition"
+                  >
+                    {validatingCoupon ? '...' : 'Apply'}
+                  </button>
+                </div>
+
+                {/* Clickable Available Coupons */}
+                <div className="flex flex-wrap gap-1.5">
+                  {couponOffers.map((co) => (
+                    <button
+                      key={co.id}
+                      type="button"
+                      disabled={validatingCoupon}
+                      onClick={() => handleApplyCoupon(co.code)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-dashed border-amber-400 text-amber-900 text-[10px] font-extrabold transition"
+                    >
+                      <Tag size={10} className="text-amber-600" />
+                      {co.code}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {couponError && (
+              <p className="text-[11px] font-semibold text-rose-600">{couponError}</p>
+            )}
+          </div>
+        )}
+
+        <div className="space-y-1 pt-1">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500">Item Total</span>
+            <span className={clsx('font-extrabold text-slate-900', couponDiscount > 0 ? 'text-xs' : 'text-lg')}>
+              ₹{subtotal.toFixed(0)}
+            </span>
+          </div>
+          {couponDiscount > 0 && (
+            <>
+              <div className="flex items-center justify-between text-xs font-bold text-emerald-700">
+                <span>Coupon ({appliedCoupon?.code})</span>
+                <span>-₹{couponDiscount.toFixed(0)}</span>
+              </div>
+              <div className="flex items-center justify-between pt-1 border-t border-slate-200">
+                <span className="text-xs font-extrabold text-slate-800">Final Total</span>
+                <span className="text-lg font-extrabold text-emerald-700">₹{finalTotal.toFixed(0)}</span>
+              </div>
+            </>
+          )}
         </div>
 
         {isStoreClosed && statusBanner && (
@@ -628,63 +852,63 @@ export default function PublicMenuPage() {
             {/* Also Available On Pills (Zomato / Swiggy / Ownlly) */}
             {hasDeliveryPlatforms && (
               <div className="flex flex-col sm:flex-row items-center justify-center gap-2 mt-3.5">
-                {/* <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100/90 whitespace-nowrap">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100/90 whitespace-nowrap">
                   We are also available on:
-                </span> */}
+                </span>
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  {store.availableOnZomato &&
-                    (store.zomatoLink ? (
-                      <a
-                        href={store.zomatoLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#E23744] hover:bg-[#c82b37] text-white text-xs font-extrabold shadow-sm transition"
-                      >
-                        <ZomatoLogo />
-                        <ExternalLink size={11} />
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#E23744] text-white text-xs font-extrabold shadow-sm">
-                        <ZomatoLogo />
-                      </span>
-                    ))}
-                  {store.availableOnSwiggy &&
-                    (store.swiggyLink ? (
-                      <a
-                        href={store.swiggyLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FC8019] hover:bg-[#e56d0b] text-white text-xs font-extrabold shadow-sm transition"
-                      >
-                        Swiggy
-                        <ExternalLink size={11} />
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#FC8019] text-white text-xs font-extrabold shadow-sm">
-                        Swiggy
-                      </span>
-                    ))}
-                  {store.availableOnOwnlly &&
-                    (store.ownllyLink ? (
-                      <a
-                        href={store.ownllyLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition"
-                      >
-                        Ownlly
-                        <ExternalLink size={11} />
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold shadow-sm">
-                        Ownlly
-                      </span>
-                    ))}
-                  {store.availableOnPluxee && (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#221C35] border border-[#00EB5E]/60 text-[#00EB5E] text-xs font-extrabold shadow-sm">
-                      Pluxee / Sodexo
+                {store.availableOnZomato &&
+                  (store.zomatoLink ? (
+                    <a
+                      href={store.zomatoLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#E23744] hover:bg-[#c82b37] text-white text-xs font-extrabold shadow-sm transition"
+                    >
+                      <ZomatoLogo />
+                      <ExternalLink size={11} />
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#E23744] text-white text-xs font-extrabold shadow-sm">
+                      <ZomatoLogo />
                     </span>
-                  )}
+                  ))}
+                {store.availableOnSwiggy &&
+                  (store.swiggyLink ? (
+                    <a
+                      href={store.swiggyLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FC8019] hover:bg-[#e56d0b] text-white text-xs font-extrabold shadow-sm transition"
+                    >
+                      Swiggy
+                      <ExternalLink size={11} />
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#FC8019] text-white text-xs font-extrabold shadow-sm">
+                      Swiggy
+                    </span>
+                  ))}
+                {store.availableOnOwnlly &&
+                  (store.ownllyLink ? (
+                    <a
+                      href={store.ownllyLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition"
+                    >
+                      Ownlly
+                      <ExternalLink size={11} />
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold shadow-sm">
+                      Ownlly
+                    </span>
+                  ))}
+                {store.availableOnPluxee && (
+                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#221C35] border border-[#00EB5E]/60 text-[#00EB5E] text-xs font-extrabold shadow-sm">
+                    Pluxee / Sodexo
+                  </span>
+                )}
                 </div>
               </div>
             )}
@@ -808,6 +1032,8 @@ export default function PublicMenuPage() {
                             <img
                               src={cat.image}
                               alt={cat.name}
+                              loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover"
                             />
                           ) : (
@@ -887,8 +1113,8 @@ export default function PublicMenuPage() {
                     {isSearching
                       ? `Search results for "${search.trim()}"`
                       : selectedCategory === 'All'
-                        ? 'Full Menu'
-                        : selectedCategory}
+                      ? 'Full Menu'
+                      : selectedCategory}
                   </h2>
                   <p className="text-xs text-slate-500">
                     {visibleDishes.length} {visibleDishes.length === 1 ? 'dish' : 'dishes'} available
@@ -937,6 +1163,8 @@ export default function PublicMenuPage() {
                               <img
                                 src={dish.image}
                                 alt={dish.name}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                               />
                             ) : (
@@ -1105,8 +1333,8 @@ export default function PublicMenuPage() {
                         headers: { 'Content-Type': 'application/json' },
                         keepalive: true,
                         body: JSON.stringify({ type: 'whatsapp_query', visitorId: vid, path: '/footer-whatsapp' }),
-                      }).catch(() => { });
-                    } catch { }
+                      }).catch(() => {});
+                    } catch {}
                   }}
                   aria-label="Chat on WhatsApp"
                   title="Chat on WhatsApp"
@@ -1132,10 +1360,10 @@ export default function PublicMenuPage() {
               >
                 <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 leading-tight">
                   <svg viewBox="0 0 24 24" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                   </svg>
                   <span className="truncate">{store.name}</span>
                 </div>
@@ -1181,7 +1409,7 @@ export default function PublicMenuPage() {
                 <div className="text-xs font-extrabold text-slate-900 uppercase tracking-wide">
                   {totalItems} {totalItems === 1 ? 'ITEM' : 'ITEMS'} ADDED
                 </div>
-                <div className="text-xs font-bold text-emerald-700">₹{subtotal.toFixed(0)}</div>
+                <div className="text-xs font-bold text-emerald-700">₹{finalTotal.toFixed(0)}</div>
               </div>
             </button>
 

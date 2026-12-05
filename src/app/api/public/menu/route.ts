@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import { serializeDoc } from '@/lib/seed';
 import { StoreSettingsModel, CategoryModel, DishModel } from '@/lib/models';
 import { DEFAULT_SETTINGS } from '@/lib/settings';
+import { normalizeImageUrl } from '@/lib/images';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,12 +18,16 @@ export async function GET() {
       DishModel.find({ available: { $ne: false } }).sort({ category: 1, name: 1 }).lean(),
     ]);
 
-    const dishes = rawDishes.map(serializeDoc);
+    const dishes = rawDishes.map((d) => {
+      const s = serializeDoc(d);
+      if (s && s.image) s.image = normalizeImageUrl(s.image, 500);
+      return s;
+    });
     const dbCategories = rawCategories.map(serializeDoc).filter((c) => c?.name);
     const categoryImageMap = new Map<string, string>();
     for (const c of dbCategories) {
       if (c.name && c.image) {
-        categoryImageMap.set(c.name, c.image);
+        categoryImageMap.set(c.name, normalizeImageUrl(c.image, 400));
       }
     }
 
@@ -47,7 +52,7 @@ export async function GET() {
 
     const store = {
       name: settingsDoc?.name ?? DEFAULT_SETTINGS.name,
-      logo: settingsDoc?.logo ?? '',
+      logo: normalizeImageUrl(settingsDoc?.logo ?? '', 300),
       address: settingsDoc?.address ?? '',
       phone: settingsDoc?.phone ?? '',
       whatsappLink: settingsDoc?.whatsappLink ?? '',
@@ -71,7 +76,14 @@ export async function GET() {
         : [],
     };
 
-    return NextResponse.json({ store, categories, dishes });
+    return NextResponse.json(
+      { store, categories, dishes },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      }
+    );
   } catch (err) {
     console.error('Public menu GET error:', err);
     return NextResponse.json({ error: 'Failed to load menu' }, { status: 500 });

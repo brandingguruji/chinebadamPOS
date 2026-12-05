@@ -29,10 +29,31 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   try {
     await connectDB();
     const body = await request.json();
-    const updated = await OrderModel.findByIdAndUpdate(params.id, body, { new: true });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const updateData: Record<string, any> = { ...body };
+    let hasCustomDate = false;
+
+    if (body.createdAt) {
+      const parsedDate = new Date(body.createdAt);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return NextResponse.json({ error: 'Invalid order date' }, { status: 400 });
+      }
+      updateData.createdAt = parsedDate;
+      updateData.date = parsedDate;
+      updateData.updatedAt = new Date();
+      hasCustomDate = true;
+    }
+
+    const updated = await OrderModel.findByIdAndUpdate(
+      params.id,
+      { $set: updateData },
+      { new: true, timestamps: !hasCustomDate }
+    );
     if (!updated) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     return NextResponse.json(serializeDoc(updated));
-  } catch {
+  } catch (err) {
+    console.error('Order PUT error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
