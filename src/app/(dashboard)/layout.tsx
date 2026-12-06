@@ -5,9 +5,11 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { isAuthenticated, getToken, removeToken } from '@/lib/auth';
 import { LoginView } from '@/components/LoginView';
-import { getMe, getStocks } from '@/lib/api';
+import { getMe } from '@/lib/api';
+import { AdminDataProvider, useAdminData } from '@/components/AdminDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { loadStoreSettings, fetchStoreSettingsFromDB, saveStoreSettingsToDB, resolvePublicMenuUrl, type StoreType, type StoreStatus } from '@/lib/settings';
+import { isWithinSchedule, formatTime12Hour } from '@/lib/schedule';
 import clsx from 'clsx';
 import {
   LayoutGrid,
@@ -66,6 +68,15 @@ const MOBILE_TABS = [
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <AdminDataProvider>
+      <DashboardShell>{children}</DashboardShell>
+    </AdminDataProvider>
+  );
+}
+
+function DashboardShell({ children }: { children: React.ReactNode }) {
+  const { stocks, ensureStocks, clearCache } = useAdminData();
   const router = useRouter();
   const pathname = usePathname();
   const [username, setUsername] = useState('Admin');
@@ -74,10 +85,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [brandLogo, setBrandLogo] = useState('');
   const [storeType, setStoreType] = useState<StoreType>('big');
   const [storeStatus, setStoreStatus] = useState<StoreStatus>('open');
+  const [autoSchedule, setAutoSchedule] = useState({ enabled: true, openTime: '11:00', closeTime: '22:00' });
   const [publicMenuUrl, setPublicMenuUrl] = useState('https://chinebadam-pos.vercel.app');
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const toast = useToast();
-  const [lowStockCount, setLowStockCount] = useState(0);
+  const lowStockCount = stocks.filter((s) => s.quantity <= s.minThreshold).length;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [authStatus, setAuthStatus] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking');
@@ -107,6 +119,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         setBrandLogo(s.logo || '');
         setStoreType(s.storeType);
         setStoreStatus(s.storeStatus || 'open');
+      setAutoSchedule({
+        enabled: s.autoScheduleEnabled !== false,
+        openTime: s.openTime || '11:00',
+        closeTime: s.closeTime || '22:00',
+      });
+        setAutoSchedule({
+          enabled: s.autoScheduleEnabled !== false,
+          openTime: s.openTime || '11:00',
+          closeTime: s.closeTime || '22:00',
+        });
         setPublicMenuUrl(resolvePublicMenuUrl(s.publicUrl));
       } catch {}
     };
@@ -116,45 +138,64 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       setBrandLogo(s.logo || '');
       setStoreType(s.storeType);
       setStoreStatus(s.storeStatus || 'open');
+      setAutoSchedule({
+        enabled: s.autoScheduleEnabled !== false,
+        openTime: s.openTime || '11:00',
+        closeTime: s.closeTime || '22:00',
+      });
       setPublicMenuUrl(resolvePublicMenuUrl(s.publicUrl));
     });
     window.addEventListener('pos-settings-updated', syncBrand);
     return () => window.removeEventListener('pos-settings-updated', syncBrand);
   }, []);
 
+  // Run auth verification ONCE per mount (never re-call /api/auth/me on every sidebar click)
   useEffect(() => {
     if (!isAuthenticated()) {
       setAuthStatus('unauthenticated');
-      if (pathname !== '/pos') {
-        router.replace('/pos');
-      }
       return;
     }
     const token = getToken();
-    if (token) {
-      const fetchAlerts = () => {
-        getStocks(token)
-          .then((list) => setLowStockCount(list.filter((s) => s.quantity <= s.minThreshold).length))
-          .catch(() => {});
-      };
+    if (!token) {
+      setAuthStatus('unauthenticated');
+      return;
+    }
+
+    const fetchProfile = () => {
       getMe(token)
         .then((u) => {
           setUsername(u.username);
           setRole(u.role);
           setAuthStatus('authenticated');
-          fetchAlerts();
+          ensureStocks().catch(() => {});
         })
         .catch(() => {
           removeToken();
+          clearCache();
           setAuthStatus('unauthenticated');
-          if (pathname !== '/pos') {
-            router.replace('/pos');
-          }
         });
-      window.addEventListener('pos-stocks-updated', fetchAlerts);
-      return () => window.removeEventListener('pos-stocks-updated', fetchAlerts);
+    };
+
+    fetchProfile();
+
+    const handleStocksUpdated = () => {
+      ensureStocks(true).catch(() => {});
+    };
+    window.addEventListener('pos-stocks-updated', handleStocksUpdated);
+    window.addEventListener('pos-profile-updated', fetchProfile);
+    return () => {
+      window.removeEventListener('pos-stocks-updated', handleStocksUpdated);
+      window.removeEventListener('pos-profile-updated', fetchProfile);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Redirect to /pos only if unauthenticated on another dashboard route
+  useEffect(() => {
+    if (authStatus === 'unauthenticated' && pathname !== '/pos') {
+      router.replace('/pos');
     }
-  }, [router, pathname]);
+  }, [authStatus, pathname, router]);
 
   async function handleQuickStatusChange(nextStatus: StoreStatus) {
     const token = getToken();
@@ -179,6 +220,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   function handleLogout() {
     removeToken();
+    clearCache();
     setAuthStatus('unauthenticated');
     router.replace('/pos');
   }
@@ -204,6 +246,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 .then((u) => {
                   setUsername(u.username);
                   setRole(u.role);
+                  ensureStocks(true).catch(() => {});
                 })
                 .catch(() => {});
             }
@@ -426,6 +469,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <option value="high_demand">High Demand</option>
             <option value="holiday">Holiday</option>
           </select>
+
+          {storeStatus === 'open' &&
+            autoSchedule.enabled &&
+            !isWithinSchedule(autoSchedule.openTime, autoSchedule.closeTime) && (
+              <div className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 leading-snug">
+                Auto-closed · Opens {formatTime12Hour(autoSchedule.openTime)}
+              </div>
+            )}
 
           <a
             href={`https://wa.me/?text=${encodeURIComponent(

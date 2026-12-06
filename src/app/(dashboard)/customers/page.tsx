@@ -10,6 +10,7 @@ import {
   syncCustomers,
 } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
+import { useAdminData } from '@/components/AdminDataContext';
 import { Pagination } from '@/components/Pagination';
 import type { Customer } from '@/types';
 import clsx from 'clsx';
@@ -49,8 +50,8 @@ function getWhatsAppLink(phone?: string) {
 }
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { customers, customersLoaded, setCustomers, ensureCustomers } = useAdminData();
+  const [loading, setLoading] = useState(!customersLoaded);
   const [syncing, setSyncing] = useState(false);
   const [search, setSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'All' | 'Bulk' | 'POS' | 'Website'>('All');
@@ -72,7 +73,7 @@ export default function CustomersPage() {
 
   const loadCustomers = useCallback(async () => {
     try {
-      const data = await getCustomers(token);
+      const data = await ensureCustomers();
       if (data.length === 0 && !autoSyncedRef.current) {
         autoSyncedRef.current = true;
         const synced = await syncCustomers(token).catch(() => null);
@@ -88,7 +89,7 @@ export default function CustomersPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, toast]);
+  }, [token, toast, ensureCustomers, setCustomers]);
 
   useEffect(() => {
     loadCustomers();

@@ -29,6 +29,9 @@ export interface StoreSettings {
   openingHours: string;
   storeStatus: StoreStatus;
   storeStatusNote: string;
+  autoScheduleEnabled: boolean;
+  openTime: string;
+  closeTime: string;
   availableOnZomato: boolean;
   zomatoLink: string;
   availableOnSwiggy: boolean;
@@ -59,6 +62,9 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   openingHours: '',
   storeStatus: 'open',
   storeStatusNote: '',
+  autoScheduleEnabled: true,
+  openTime: '11:00',
+  closeTime: '22:00',
   availableOnZomato: false,
   zomatoLink: '',
   availableOnSwiggy: false,
@@ -96,6 +102,12 @@ function normalizeSettings(raw: Partial<StoreSettings> | null | undefined): Stor
         ? raw.storeStatus
         : 'open',
     storeStatusNote: String(raw.storeStatusNote ?? ''),
+    autoScheduleEnabled:
+      raw.autoScheduleEnabled !== undefined
+        ? Boolean(raw.autoScheduleEnabled)
+        : DEFAULT_SETTINGS.autoScheduleEnabled,
+    openTime: String(raw.openTime || DEFAULT_SETTINGS.openTime),
+    closeTime: String(raw.closeTime || DEFAULT_SETTINGS.closeTime),
     gstEnabled: raw.gstEnabled !== undefined ? Boolean(raw.gstEnabled) : DEFAULT_SETTINGS.gstEnabled,
     showFssaiOnBill: raw.showFssaiOnBill !== undefined ? Boolean(raw.showFssaiOnBill) : DEFAULT_SETTINGS.showFssaiOnBill,
     taxRate: raw.taxRate !== undefined ? Number(raw.taxRate) : DEFAULT_SETTINGS.taxRate,

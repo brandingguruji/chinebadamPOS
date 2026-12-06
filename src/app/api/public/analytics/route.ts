@@ -2,8 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { AnalyticsEventModel } from '@/lib/models';
 
+function isLocalHost(request: NextRequest): boolean {
+  const host = (request.headers.get('host') || '').toLowerCase();
+  const origin = (request.headers.get('origin') || '').toLowerCase();
+  const combined = `${host} ${origin}`;
+  return (
+    combined.includes('localhost') ||
+    combined.includes('127.0.0.1') ||
+    combined.includes('[::1]') ||
+    /(?:^|[:/])192\.168\./.test(combined) ||
+    /(?:^|[:/])10\.\d+\./.test(combined)
+  );
+}
+
 function getISTDateString(d = new Date()): string {
-  // Format YYYY-MM-DD in Asia/Kolkata
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
     year: 'numeric',
@@ -18,6 +30,10 @@ function getISTDateString(d = new Date()): string {
 
 export async function POST(request: NextRequest) {
   try {
+    if (isLocalHost(request)) {
+      return NextResponse.json({ ok: true, skipped: 'local' }, { status: 200 });
+    }
+
     await connectDB();
     const body = await request.json().catch(() => ({}));
     const type = body.type === 'whatsapp_query' ? 'whatsapp_query' : 'visit';

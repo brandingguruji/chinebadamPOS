@@ -2,7 +2,8 @@
 
 import { useEffect, useState, FormEvent, useCallback } from 'react';
 import { getToken } from '@/lib/auth';
-import { getCategories, createCategory, updateCategory, deleteCategory } from '@/lib/api';
+import { createCategory, updateCategory, deleteCategory } from '@/lib/api';
+import { useAdminData } from '@/components/AdminDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
 import type { Category } from '@/types';
@@ -12,8 +13,8 @@ import { Plus, Edit3, Trash2, Check, X, Tags, Search, Image as ImageIcon } from 
 const PAGE_SIZE = 10;
 
 export default function CategoriesPage() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { categories, categoriesLoaded, setCategories, ensureCategories } = useAdminData();
+  const [loading, setLoading] = useState(!categoriesLoaded);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
@@ -31,14 +32,13 @@ export default function CategoriesPage() {
 
   const loadCategories = useCallback(async () => {
     try {
-      const data = await getCategories(token);
-      setCategories(data);
+      await ensureCategories();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to load categories');
     } finally {
       setLoading(false);
     }
-  }, [token, toast]);
+  }, [ensureCategories, toast]);
 
   useEffect(() => {
     loadCategories();
