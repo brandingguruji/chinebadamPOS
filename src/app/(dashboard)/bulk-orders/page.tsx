@@ -2,8 +2,7 @@
 
 import { useEffect, useState, FormEvent, useCallback } from 'react';
 import { getToken } from '@/lib/auth';
-import { createBulkOrder, updateBulkOrder, deleteBulkOrder } from '@/lib/api';
-import { useAdminData } from '@/components/AdminDataContext';
+import { getBulkOrders, createBulkOrder, updateBulkOrder, deleteBulkOrder } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
 import { ThermalReceiptModal, type ReceiptData } from '@/components/ThermalReceiptModal';
@@ -47,8 +46,8 @@ const STATUS_BADGE: Record<BulkOrderStatus, string> = {
 };
 
 export default function BulkOrdersPage() {
-  const { bulkOrders: orders, bulkOrdersLoaded, setBulkOrders: setOrders, ensureBulkOrders } = useAdminData();
-  const [loading, setLoading] = useState(!bulkOrdersLoaded);
+  const [orders, setOrders] = useState<BulkOrder[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | BulkOrderStatus>('All');
   const [page, setPage] = useState(1);
@@ -80,13 +79,14 @@ export default function BulkOrdersPage() {
 
   const loadOrders = useCallback(async () => {
     try {
-      await ensureBulkOrders();
+      const data = await getBulkOrders(token);
+      setOrders(data);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to load bulk orders');
     } finally {
       setLoading(false);
     }
-  }, [ensureBulkOrders, toast]);
+  }, [token, toast]);
 
   useEffect(() => {
     loadOrders();

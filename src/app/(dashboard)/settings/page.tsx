@@ -27,7 +27,6 @@ import {
 import { useToast } from '@/components/ToastProvider';
 import { getToken, setToken } from '@/lib/auth';
 import { getMe, updateProfile } from '@/lib/api';
-import { formatTime12Hour } from '@/lib/schedule';
 import {
   loadStoreSettings,
   fetchStoreSettingsFromDB,
@@ -61,9 +60,6 @@ export default function SettingsPage() {
   const [openingHours, setOpeningHours] = useState('');
   const [storeStatus, setStoreStatus] = useState<StoreStatus>('open');
   const [storeStatusNote, setStoreStatusNote] = useState('');
-  const [autoScheduleEnabled, setAutoScheduleEnabled] = useState(true);
-  const [openTime, setOpenTime] = useState('11:00');
-  const [closeTime, setCloseTime] = useState('22:00');
   const [availableOnZomato, setAvailableOnZomato] = useState(false);
   const [zomatoLink, setZomatoLink] = useState('');
   const [availableOnSwiggy, setAvailableOnSwiggy] = useState(false);
@@ -113,9 +109,6 @@ export default function SettingsPage() {
       setOpeningHours(s.openingHours || '');
       setStoreStatus(s.storeStatus || 'open');
       setStoreStatusNote(s.storeStatusNote || '');
-      setAutoScheduleEnabled(s.autoScheduleEnabled !== false);
-      setOpenTime(s.openTime || '11:00');
-      setCloseTime(s.closeTime || '22:00');
       setAvailableOnZomato(Boolean(s.availableOnZomato));
       setZomatoLink(s.zomatoLink || '');
       setAvailableOnSwiggy(Boolean(s.availableOnSwiggy));
@@ -219,9 +212,6 @@ export default function SettingsPage() {
         openingHours: openingHours.trim(),
         storeStatus,
         storeStatusNote: storeStatusNote.trim(),
-        autoScheduleEnabled,
-        openTime,
-        closeTime,
         availableOnZomato,
         zomatoLink: zomatoLink.trim(),
         availableOnSwiggy,
@@ -612,56 +602,6 @@ export default function SettingsPage() {
                       className="w-full px-3.5 py-2 text-xs bg-white border border-rose-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-400"
                     />
                   )}
-                </div>
-
-                {/* Auto Daily Open & Close Schedule (IST) */}
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={autoScheduleEnabled}
-                        onChange={(e) => setAutoScheduleEnabled(e.target.checked)}
-                        className="w-4 h-4 rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
-                      />
-                      Auto Open &amp; Close Daily (IST)
-                    </label>
-                    <span className="text-[11px] font-semibold text-teal-700">
-                      {autoScheduleEnabled
-                        ? `${formatTime12Hour(openTime)} – ${formatTime12Hour(closeTime)}`
-                        : 'Manual only'}
-                    </span>
-                  </div>
-
-                  <div className={clsx('grid grid-cols-2 gap-3', !autoScheduleEnabled && 'opacity-50')}>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Morning Open Time
-                      </label>
-                      <input
-                        type="time"
-                        disabled={!autoScheduleEnabled}
-                        value={openTime}
-                        onChange={(e) => setOpenTime(e.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Night Close Time
-                      </label>
-                      <input
-                        type="time"
-                        disabled={!autoScheduleEnabled}
-                        value={closeTime}
-                        onChange={(e) => setCloseTime(e.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
-                      />
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    After <strong>{formatTime12Hour(closeTime)}</strong>, the public menu automatically shows &quot;Store is closed now&quot; and reopens automatically at <strong>{formatTime12Hour(openTime)}</strong> next morning.
-                  </p>
                 </div>
 
                 {/* WhatsApp Order Link / Number */}

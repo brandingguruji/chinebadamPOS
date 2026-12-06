@@ -3,8 +3,7 @@
 import { useEffect, useState, useCallback, FormEvent } from 'react';
 import Link from 'next/link';
 import { getToken } from '@/lib/auth';
-import { updateOrder, deleteOrder } from '@/lib/api';
-import { useAdminData } from '@/components/AdminDataContext';
+import { getOrders, updateOrder, deleteOrder } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
 import { ThermalReceiptModal, type ReceiptData } from '@/components/ThermalReceiptModal';
@@ -23,7 +22,6 @@ import {
   Clock,
   Edit3,
   X,
-  MessageSquare,
 } from 'lucide-react';
 
 const PAGE_SIZE = 10;
@@ -55,48 +53,36 @@ function toDatetimeLocalValue(iso?: string) {
 }
 
 export default function OrdersListPage() {
-  const { getCachedOrders, fetchOrdersByDate, setCachedOrders } = useAdminData();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
-  const [orders, setOrders] = useState<Order[]>(() => getCachedOrders(getTodayStr()) ?? []);
-  const [loading, setLoading] = useState<boolean>(() => !getCachedOrders(getTodayStr()));
   const [sourceFilter, setSourceFilter] = useState<'All' | 'Website' | 'POS' | 'Hold'>('All');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
 
-  // Edit Order Modal (Price, Date, Customer, Status & Reason)
+  // Edit Order Modal (Date & Status)
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [editStatus, setEditStatus] = useState<OrderStatus>('Served');
   const [editPaymentStatus, setEditPaymentStatus] = useState<'Paid' | 'Unpaid'>('Paid');
   const [editPaymentMethod, setEditPaymentMethod] = useState<'Cash' | 'Scan' | 'Card'>('Cash');
   const [editDateTime, setEditDateTime] = useState('');
-  const [editTotal, setEditTotal] = useState('');
-  const [editCustomerName, setEditCustomerName] = useState('');
-  const [editOrderType, setEditOrderType] = useState<'Take Away' | 'Dine In'>('Take Away');
-  const [editReason, setEditReason] = useState('');
-  const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
 
   const token = getToken() ?? '';
   const toast = useToast();
 
-  const loadOrders = useCallback(async (force = false) => {
-    const cached = getCachedOrders(selectedDate);
-    if (cached && !force) {
-      setOrders(cached);
-      setLoading(false);
-    } else if (!cached) {
-      setLoading(true);
-    }
+  const loadOrders = useCallback(async () => {
+    setLoading(true);
     try {
-      const data = await fetchOrdersByDate(selectedDate, force);
+      const data = await getOrders(token, undefined, selectedDate);
       setOrders(data);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to load orders');
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, toast, getCachedOrders, fetchOrdersByDate]);
+  }, [token, selectedDate, toast]);
 
   useEffect(() => {
     loadOrders();
@@ -135,7 +121,6 @@ export default function OrdersListPage() {
     try {
       const updated = await updateOrder(token, o.id, { status: nextStatus });
       setOrders((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      setCachedOrders(selectedDate, (prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       toast.success(`Order ${o.orderNumber} status changed to ${nextStatus}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to update status');
@@ -150,40 +135,17 @@ export default function OrdersListPage() {
       o.paymentMethod === 'Scan' || o.paymentMethod === 'Card' ? o.paymentMethod : 'Cash'
     );
     setEditDateTime(toDatetimeLocalValue(o.createdAt));
-    setEditTotal(String(Number(o.total || 0)));
-    setEditCustomerName(o.customerName || '');
-    setEditOrderType(o.orderType === 'Dine In' ? 'Dine In' : 'Take Away');
-    setEditReason('');
-    setEditError('');
   }
 
   async function handleSaveEdit(e: FormEvent) {
     e.preventDefault();
     if (!editingOrder) return;
-    setEditError('');
-
-    const parsedTotal = Number(editTotal);
-    if (Number.isNaN(parsedTotal) || parsedTotal < 0) {
-      setEditError('Please enter a valid price (₹0 or more).');
-      return;
-    }
-
-    const trimmedReason = editReason.trim();
-    if (trimmedReason.length < 3) {
-      setEditError('Please enter a short reason for this edit (e.g. Customer paid ₹20 less).');
-      return;
-    }
-
     setSavingEdit(true);
     try {
       const payload: Parameters<typeof updateOrder>[2] = {
         status: editStatus,
         paymentStatus: editPaymentStatus,
         paymentMethod: editPaymentMethod,
-        total: parseFloat(parsedTotal.toFixed(2)),
-        customerName: editCustomerName.trim() || 'Walk-in',
-        orderType: editOrderType,
-        editReason: trimmedReason,
       };
       if (editDateTime) {
         const parsed = new Date(editDateTime);
@@ -194,11 +156,9 @@ export default function OrdersListPage() {
       await updateOrder(token, editingOrder.id, payload);
       setEditingOrder(null);
       toast.success(`Updated order ${editingOrder.orderNumber}`);
-      await loadOrders(true);
+      await loadOrders();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to update order';
-      setEditError(msg);
-      toast.error(msg);
+      toast.error(err instanceof Error ? err.message : 'Failed to update order');
     } finally {
       setSavingEdit(false);
     }
@@ -209,7 +169,6 @@ export default function OrdersListPage() {
     try {
       await deleteOrder(token, o.id);
       setOrders((prev) => prev.filter((item) => item.id !== o.id));
-      setCachedOrders(selectedDate, (prev) => prev.filter((item) => item.id !== o.id));
       toast.success(`Deleted order ${o.orderNumber}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to delete order');
@@ -488,21 +447,6 @@ export default function OrdersListPage() {
                     {(o.items || []).map((it) => `${it.quantity}x ${it.dishName}`).join(', ') || '—'}
                   </div>
 
-                  {/* Edit Reason Note (if order was edited) */}
-                  {o.editReason && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] bg-amber-50/80 border border-amber-200/80 text-amber-900 rounded-xl px-3 py-1.5">
-                      <MessageSquare size={12} className="text-amber-600 flex-shrink-0" />
-                      <span className="font-bold">Edit Note:</span>
-                      <span>{o.editReason}</span>
-                      {o.originalTotal !== undefined &&
-                        Math.abs(Number(o.originalTotal) - Number(o.total || 0)) > 0.01 && (
-                          <span className="ml-auto text-[10px] font-bold text-amber-700">
-                            Original: ₹{Number(o.originalTotal).toFixed(0)} → ₹{Number(o.total || 0).toFixed(0)}
-                          </span>
-                        )}
-                    </div>
-                  )}
-
                   {/* Actions */}
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <button
@@ -511,7 +455,7 @@ export default function OrdersListPage() {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
                     >
                       <Edit3 size={13} />
-                      Edit Order
+                      Edit Date / Status
                     </button>
                     <button
                       type="button"
@@ -544,17 +488,17 @@ export default function OrdersListPage() {
         />
       </div>
 
-      {/* Edit Order Modal (Price, Date, Customer, Status & Reason) */}
+      {/* Edit Order Date & Status Modal */}
       {editingOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+            <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-800">
                   Edit Order {editingOrder.orderNumber}
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Update price, date/time, customer, status or payment
+                  Change order date/time, status, or payment details
                 </p>
               </div>
               <button
@@ -566,75 +510,7 @@ export default function OrdersListPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="overflow-y-auto p-5 space-y-3.5">
-              {editError && (
-                <div className="bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-xl px-3.5 py-2.5">
-                  {editError}
-                </div>
-              )}
-
-              {/* Total Price + Live Diff */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-700">Total Amount (₹)</label>
-                  <span className="text-[11px] text-slate-400">
-                    Current: ₹{Number(editingOrder.total || 0).toFixed(2)}
-                    {!Number.isNaN(Number(editTotal)) &&
-                      Math.abs(Number(editTotal) - Number(editingOrder.total || 0)) > 0.01 && (
-                        <span
-                          className={clsx(
-                            'ml-1.5 font-bold',
-                            Number(editTotal) < Number(editingOrder.total || 0)
-                              ? 'text-rose-600'
-                              : 'text-emerald-600'
-                          )}
-                        >
-                          ({Number(editTotal) < Number(editingOrder.total || 0) ? '' : '+'}
-                          ₹{(Number(editTotal) - Number(editingOrder.total || 0)).toFixed(0)})
-                        </span>
-                      )}
-                  </span>
-                </div>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  required
-                  value={editTotal}
-                  onChange={(e) => setEditTotal(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm font-bold border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-              </div>
-
-              {/* Customer Name & Order Type */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Customer Name
-                  </label>
-                  <input
-                    type="text"
-                    value={editCustomerName}
-                    onChange={(e) => setEditCustomerName(e.target.value)}
-                    placeholder="Walk-in"
-                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Order Type
-                  </label>
-                  <select
-                    value={editOrderType}
-                    onChange={(e) => setEditOrderType(e.target.value as 'Take Away' | 'Dine In')}
-                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  >
-                    <option value="Take Away">Take Away</option>
-                    <option value="Dine In">Dine In</option>
-                  </select>
-                </div>
-              </div>
-
+            <form onSubmit={handleSaveEdit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Order Date &amp; Time
@@ -692,44 +568,6 @@ export default function OrdersListPage() {
                     <option value="Scan">UPI</option>
                     <option value="Card">Card</option>
                   </select>
-                </div>
-              </div>
-
-              {/* Required Reason for Edit */}
-              <div className="pt-1">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Reason for Edit <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editReason}
-                  onChange={(e) => {
-                    setEditReason(e.target.value);
-                    setEditError('');
-                  }}
-                  placeholder="e.g. Customer paid ₹20 less on delivery"
-                  className="w-full px-3.5 py-2 text-sm border border-amber-300 bg-amber-50/40 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {[
-                    'Customer paid less on delivery',
-                    'Discount given',
-                    'Wrong entry correction',
-                    'Date / status updated',
-                  ].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => {
-                        setEditReason(preset);
-                        setEditError('');
-                      }}
-                      className="text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-900 transition"
-                    >
-                      {preset}
-                    </button>
-                  ))}
                 </div>
               </div>
 

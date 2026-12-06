@@ -28,9 +28,6 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     await connectDB();
-    const existing = await OrderModel.findById(params.id);
-    if (!existing) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-
     const body = await request.json();
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -48,52 +45,11 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       hasCustomDate = true;
     }
 
-    const prevTotal = Number(existing.total || 0);
-    const reason = String(body.editReason ?? '').trim();
-
-    if (body.total !== undefined) {
-      const newTotal = Number(body.total);
-      if (Number.isNaN(newTotal) || newTotal < 0) {
-        return NextResponse.json({ error: 'Total amount must be 0 or greater' }, { status: 400 });
-      }
-      if (Math.abs(newTotal - prevTotal) > 0.001) {
-        if (reason.length < 3) {
-          return NextResponse.json(
-            { error: 'Please provide a reason for changing the order price.' },
-            { status: 400 }
-          );
-        }
-        if (existing.originalTotal === undefined || existing.originalTotal === null) {
-          updateData.originalTotal = prevTotal;
-        }
-      }
-      updateData.total = parseFloat(newTotal.toFixed(2));
-      if (body.subtotal === undefined) {
-        updateData.subtotal = parseFloat(Math.max(0, newTotal - Number(existing.tax || 0)).toFixed(2));
-      }
-    }
-
-    if (reason) {
-      updateData.editReason = reason;
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const updateOp: Record<string, any> = { $set: updateData };
-    if (reason) {
-      updateOp.$push = {
-        editHistory: {
-          reason,
-          previousTotal: prevTotal,
-          newTotal: updateData.total !== undefined ? updateData.total : prevTotal,
-          editedAt: new Date(),
-        },
-      };
-    }
-
-    const updated = await OrderModel.findByIdAndUpdate(params.id, updateOp, {
-      new: true,
-      timestamps: !hasCustomDate,
-    });
+    const updated = await OrderModel.findByIdAndUpdate(
+      params.id,
+      { $set: updateData },
+      { new: true, timestamps: !hasCustomDate }
+    );
     if (!updated) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     return NextResponse.json(serializeDoc(updated));
   } catch (err) {

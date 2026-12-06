@@ -44,6 +44,8 @@ export async function GET(request: NextRequest) {
   await connectDB();
   const { searchParams } = new URL(request.url);
   const dateParam = searchParams.get('date');
+  const orderQuery = buildDateRangeQuery(dateParam);
+  const analyticsFilter = dateParam && dateParam !== 'all' ? { date: dateParam } : {};
 
   // Build last 7 days list (YYYY-MM-DD in IST)
   const last7Dates: string[] = [];
@@ -52,74 +54,18 @@ export async function GET(request: NextRequest) {
     const dt = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
     last7Dates.push(getISTDateString(dt));
   }
-  // Use 8-day buffer so UTC/IST boundary never drops an order in the 7-day window
-  const eightDaysAgo = new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000);
-  const isWithinLast7 = Boolean(dateParam && last7Dates.includes(dateParam));
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let orders: any[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let analyticsEvents: any[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let orderQueries: any[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let recentOrders: any[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let recentAnalytics: any[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let recentQueries: any[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let tables: any[] = [];
-
-  if (isWithinLast7 && dateParam) {
-    // Fast path (Today / Yesterday / last 7 days): only 4 DB queries total instead of 7!
-    [recentOrders, tables, recentAnalytics, recentQueries] = await Promise.all([
-      OrderModel.find({
-        $or: [{ createdAt: { $gte: eightDaysAgo } }, { date: { $gte: eightDaysAgo } }],
-      })
-        .select('status paymentStatus total totalAmount createdAt date')
-        .lean(),
-      TableModel.find().select('status').lean(),
-      AnalyticsEventModel.find({ date: { $in: last7Dates } })
-        .select('type date visitorId')
-        .lean(),
-      OrderQueryModel.find({ createdAt: { $gte: eightDaysAgo } })
-        .select('createdAt')
-        .lean(),
+  const [orders, tables, analyticsEvents, orderQueries, recentAnalytics, recentOrders, recentQueries] =
+    await Promise.all([
+      OrderModel.find(orderQuery).lean(),
+      TableModel.find().lean(),
+      AnalyticsEventModel.find(analyticsFilter).lean(),
+      OrderQueryModel.find(orderQuery).lean(),
+      AnalyticsEventModel.find({ date: { $in: last7Dates } }).lean(),
+      OrderModel.find({ createdAt: { $gte: sevenDaysAgo } }).lean(),
+      OrderQueryModel.find({ createdAt: { $gte: sevenDaysAgo } }).lean(),
     ]);
-
-    orders = recentOrders.filter((o) => {
-      const dt = o.createdAt || o.date;
-      return dt && getISTDateString(new Date(dt)) === dateParam;
-    });
-    analyticsEvents = recentAnalytics.filter((e) => e.date === dateParam);
-    orderQueries = recentQueries.filter(
-      (q) => q.createdAt && getISTDateString(new Date(q.createdAt)) === dateParam
-    );
-  } else {
-    // Custom older date or All Time
-    const orderQuery = buildDateRangeQuery(dateParam);
-    const analyticsFilter = dateParam && dateParam !== 'all' ? { date: dateParam } : {};
-
-    [orders, tables, analyticsEvents, orderQueries, recentAnalytics, recentOrders, recentQueries] =
-      await Promise.all([
-        OrderModel.find(orderQuery)
-          .select('status paymentStatus total totalAmount createdAt date')
-          .lean(),
-        TableModel.find().select('status').lean(),
-        AnalyticsEventModel.find(analyticsFilter).select('type date visitorId').lean(),
-        OrderQueryModel.find(orderQuery).select('createdAt').lean(),
-        AnalyticsEventModel.find({ date: { $in: last7Dates } })
-          .select('type date visitorId')
-          .lean(),
-        OrderModel.find({ createdAt: { $gte: eightDaysAgo } })
-          .select('status paymentStatus createdAt')
-          .lean(),
-        OrderQueryModel.find({ createdAt: { $gte: eightDaysAgo } })
-          .select('createdAt')
-          .lean(),
-      ]);
-  }
 
   const activeStatuses = ['InKitchen', 'WaitList', 'Ready'];
   const totalOrders = orders.length;

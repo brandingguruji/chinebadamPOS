@@ -3,8 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { getToken } from '@/lib/auth';
 import { useToast } from '@/components/ToastProvider';
-import { getOrders, createOrder, updateOrder, deleteOrder } from '@/lib/api';
-import { useAdminData } from '@/components/AdminDataContext';
+import { getOrders, getDishes, getTables, createOrder, updateOrder, deleteOrder } from '@/lib/api';
 import type { Order, Dish, Table, OrderItem, OrderStatus } from '@/types';
 import clsx from 'clsx';
 import {
@@ -94,9 +93,10 @@ function getTodayStr() {
 }
 
 export default function OrderLinePage() {
-  const { dishes, dishesLoaded, tables, ensureDishes, ensureTables } = useAdminData();
   const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(!dishesLoaded);
+  const [dishes, setDishes] = useState<Dish[]>([]);
+  const [tables, setTables] = useState<Table[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
@@ -120,18 +120,17 @@ export default function OrderLinePage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [o, , t] = await Promise.all([
+      const [o, d, t] = await Promise.all([
         getOrders(token, undefined, selectedDate),
-        ensureDishes(),
-        ensureTables(),
+        getDishes(token),
+        getTables(token),
       ]);
       setOrders(o);
-      if (t.length > 0) {
-        setSelectedTableId((prev) => {
-          if (prev) return prev;
-          const defaultTable = t.find((tbl) => tbl.number === 4) ?? t[0];
-          return defaultTable.id;
-        });
+      setDishes(d);
+      setTables(t);
+      if (!selectedTableId && t.length > 0) {
+        const defaultTable = t.find((tbl) => tbl.number === 4) ?? t[0];
+        setSelectedTableId(defaultTable.id);
       }
     } catch (e) {
       console.error(e);
@@ -139,7 +138,7 @@ export default function OrderLinePage() {
     } finally {
       setLoading(false);
     }
-  }, [token, selectedDate, ensureDishes, ensureTables, toast]);
+  }, [token, selectedTableId, selectedDate]);
 
   useEffect(() => {
     loadData();

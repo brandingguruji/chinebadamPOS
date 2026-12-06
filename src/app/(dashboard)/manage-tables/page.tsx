@@ -4,8 +4,7 @@ import { useEffect, useState, FormEvent } from 'react';
 import { getToken } from '@/lib/auth';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
-import { createTable, updateTableStatus, deleteTable } from '@/lib/api';
-import { useAdminData } from '@/components/AdminDataContext';
+import { getTables, createTable, updateTableStatus, deleteTable } from '@/lib/api';
 import type { Table, TableStatus } from '@/types';
 import clsx from 'clsx';
 import { Plus, Users, Edit3, Trash2, X, CheckCircle2 } from 'lucide-react';
@@ -23,10 +22,10 @@ const CARD_BORDER: Record<TableStatus, string> = {
 };
 
 export default function ManageTablesPage() {
-  const { tables, tablesLoaded, setTables, ensureTables } = useAdminData();
+  const [tables, setTables] = useState<Table[]>([]);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
-  const [loading, setLoading] = useState(!tablesLoaded);
+  const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Table | null>(null);
 
@@ -41,10 +40,11 @@ export default function ManageTablesPage() {
   const toast = useToast();
 
   useEffect(() => {
-    ensureTables()
+    getTables(token)
+      .then(setTables)
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [ensureTables]);
+  }, [token]);
 
   function openAdd() {
     setEditing(null);

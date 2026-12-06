@@ -2,8 +2,7 @@
 
 import { useEffect, useState, FormEvent, useCallback } from 'react';
 import { getToken } from '@/lib/auth';
-import { createStock, updateStock, deleteStock } from '@/lib/api';
-import { useAdminData } from '@/components/AdminDataContext';
+import { getStocks, createStock, updateStock, deleteStock } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
 import type { StockItem } from '@/types';
@@ -14,8 +13,8 @@ const UNITS = ['pcs', 'kg', 'g', 'L', 'ml', 'packets', 'boxes'];
 const CATEGORIES = ['Grocery', 'Dairy', 'Meat & Poultry', 'Vegetables', 'Beverages', 'Packaging', 'Spices'];
 
 export default function StocksPage() {
-  const { stocks, stocksLoaded, setStocks, ensureStocks } = useAdminData();
-  const [loading, setLoading] = useState(!stocksLoaded);
+  const [stocks, setStocks] = useState<StockItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'low' | 'out' | 'ok'>('all');
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
@@ -35,13 +34,14 @@ export default function StocksPage() {
 
   const loadStocks = useCallback(async () => {
     try {
-      await ensureStocks();
+      const data = await getStocks(token);
+      setStocks(data);
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
-  }, [ensureStocks]);
+  }, [token]);
 
   useEffect(() => {
     loadStocks();

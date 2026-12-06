@@ -59,22 +59,6 @@ const OrderSchema = new Schema(
     donation: { type: Number, default: 0 },
     total: { type: Number, default: 0 },
     paymentMethod: { type: String, default: null },
-    originalTotal: { type: Number },
-    editReason: { type: String, default: '' },
-    editHistory: {
-      type: [
-        new Schema(
-          {
-            reason: { type: String, required: true },
-            previousTotal: { type: Number },
-            newTotal: { type: Number },
-            editedAt: { type: Date, default: Date.now },
-          },
-          { _id: false }
-        ),
-      ],
-      default: [],
-    },
   },
   { timestamps: true, strict: false, collection: 'orders' }
 );
@@ -181,9 +165,6 @@ const StoreSettingsSchema = new Schema(
     openingHours: { type: String, default: '' },
     storeStatus: { type: String, default: 'open' },
     storeStatusNote: { type: String, default: '' },
-    autoScheduleEnabled: { type: Boolean, default: true },
-    openTime: { type: String, default: '11:00' },
-    closeTime: { type: String, default: '22:00' },
     availableOnZomato: { type: Boolean, default: false },
     zomatoLink: { type: String, default: '' },
     availableOnSwiggy: { type: Boolean, default: false },
