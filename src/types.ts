@@ -58,6 +58,14 @@ export interface Order {
   total: number;
   paymentMethod: 'Cash' | 'Card' | 'Scan' | null;
   sourceQueryNumber?: string;
+  originalTotal?: number;
+  editReason?: string;
+  editHistory?: {
+    reason: string;
+    previousTotal?: number;
+    newTotal?: number;
+    editedAt: string;
+  }[];
   createdAt: string;
   updatedAt: string;
 }

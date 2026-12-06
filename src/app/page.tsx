@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import clsx from 'clsx';
+import { isWithinSchedule, formatTime12Hour } from '@/lib/schedule';
 import {
   Search,
   MapPin,
@@ -58,6 +59,9 @@ interface PublicStore {
   openingHours?: string;
   storeStatus?: string;
   storeStatusNote?: string;
+  autoScheduleEnabled?: boolean;
+  openTime?: string;
+  closeTime?: string;
   availableOnZomato?: boolean;
   zomatoLink?: string;
   availableOnSwiggy?: boolean;
@@ -209,6 +213,7 @@ export default function PublicMenuPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartModalOpen, setCartModalOpen] = useState(false);
   const [taglineIdx, setTaglineIdx] = useState(0);
+  const [clockTick, setClockTick] = useState(0);
 
   // Customer order details for WhatsApp message
   const [customerName, setCustomerName] = useState('');
@@ -227,9 +232,27 @@ export default function PublicMenuPage() {
     return () => clearInterval(timer);
   }, []);
 
+  // Re-evaluate automatic open/close schedule every 30 seconds
   useEffect(() => {
-    // Track external site visit once per browser session per day in MongoDB analytics
+    const scheduleTimer = setInterval(() => {
+      setClockTick((t) => t + 1);
+    }, 30000);
+    return () => clearInterval(scheduleTimer);
+  }, []);
+
+  useEffect(() => {
+    // Track external site visit once per browser session per day in MongoDB analytics (skip local dev)
     try {
+      const h = window.location.hostname;
+      if (
+        h === 'localhost' ||
+        h === '127.0.0.1' ||
+        h === '::1' ||
+        h.startsWith('192.168.') ||
+        h.startsWith('10.')
+      ) {
+        return;
+      }
       let vid = localStorage.getItem('cb_visitor_id');
       if (!vid) {
         vid = `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -507,9 +530,24 @@ export default function PublicMenuPage() {
   const activeTagline = HERO_TAGLINES[taglineIdx];
   const hasDeliveryPlatforms =
     store.availableOnZomato || store.availableOnSwiggy || store.availableOnOwnlly || store.availableOnPluxee;
-  const statusKey = store.storeStatus && store.storeStatus !== 'open' ? store.storeStatus : null;
-  const statusBanner = statusKey
-    ? STORE_STATUS_BANNERS[statusKey] || STORE_STATUS_BANNERS.temp_closed
+  void clockTick;
+  const manualClosedKey = store.storeStatus && store.storeStatus !== 'open' ? store.storeStatus : null;
+  const isAutoClosed =
+    !manualClosedKey &&
+    Boolean(store.autoScheduleEnabled) &&
+    !isWithinSchedule(store.openTime || '11:00', store.closeTime || '22:00');
+
+  const statusBanner = manualClosedKey
+    ? STORE_STATUS_BANNERS[manualClosedKey] || STORE_STATUS_BANNERS.temp_closed
+    : isAutoClosed
+    ? {
+        title: 'Store is Closed Now',
+        subtitle: `We are closed for now. Ordering will automatically reopen at ${formatTime12Hour(
+          store.openTime || '11:00'
+        )}. You can still browse our menu!`,
+        bg: 'bg-rose-600 text-white',
+        badge: 'CLOSED NOW',
+      }
     : null;
   const isStoreClosed = Boolean(statusBanner);
   const activeOffers = (store.offers || []).filter((o) => o && o.active !== false && o.title);
@@ -761,7 +799,9 @@ export default function PublicMenuPage() {
               </span>
             </div>
             <p className="text-[11px] sm:text-xs text-white/95 leading-snug max-w-xl">
-              {store.storeStatusNote?.trim() || statusBanner.subtitle}
+              {manualClosedKey && store.storeStatusNote?.trim()
+                ? store.storeStatusNote.trim()
+                : statusBanner.subtitle}
             </p>
           </div>
         </div>
@@ -1327,6 +1367,8 @@ export default function PublicMenuPage() {
                   rel="noopener noreferrer"
                   onClick={() => {
                     try {
+                      const h = window.location.hostname;
+                      if (h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.')) return;
                       const vid = localStorage.getItem('cb_visitor_id') || '';
                       fetch('/api/public/analytics', {
                         method: 'POST',

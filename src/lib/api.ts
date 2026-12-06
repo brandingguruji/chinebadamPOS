@@ -166,7 +166,7 @@ export async function createOrder(
 export async function updateOrder(
   token: string,
   id: string,
-  data: Partial<Pick<import('@/types').Order, 'status' | 'items' | 'paymentMethod' | 'paymentStatus' | 'pickupTime' | 'createdAt'>>
+  data: Partial<Pick<import('@/types').Order, 'status' | 'items' | 'paymentMethod' | 'paymentStatus' | 'pickupTime' | 'createdAt' | 'total' | 'subtotal' | 'customerName' | 'orderType' | 'editReason'>>
 ) {
   return apiFetch<import('@/types').Order>(`/api/orders/${id}`, {
     method: 'PUT',

@@ -62,7 +62,13 @@ export async function POST(request: NextRequest) {
       day: '2-digit',
     }).format(new Date());
 
-    await AnalyticsEventModel.create({
+    const hostHeader = (request.headers.get('host') || '').toLowerCase();
+    const isLocalOrigin =
+      hostHeader.includes('localhost') ||
+      hostHeader.includes('127.0.0.1') ||
+      hostHeader.startsWith('192.168.');
+
+    if (!isLocalOrigin) await AnalyticsEventModel.create({
       type: 'whatsapp_query',
       date: istDate,
       visitorId: String(body.visitorId ?? '').trim().slice(0, 64),

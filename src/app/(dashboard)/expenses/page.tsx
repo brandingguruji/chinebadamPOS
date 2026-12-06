@@ -4,7 +4,8 @@ import { useEffect, useState, FormEvent, useCallback } from 'react';
 import { getToken } from '@/lib/auth';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
-import { getExpenses, createExpense, updateExpense, deleteExpense } from '@/lib/api';
+import { createExpense, updateExpense, deleteExpense } from '@/lib/api';
+import { useAdminData } from '@/components/AdminDataContext';
 import type { Expense } from '@/types';
 import { Plus, Trash2, Edit3, Wallet, X, Calendar } from 'lucide-react';
 import clsx from 'clsx';
@@ -27,10 +28,10 @@ export default function ExpensesPage() {
   const [dayVal, setDayVal] = useState(todayStr());
   const [monthVal, setMonthVal] = useState(currentMonthStr());
   const [yearVal, setYearVal] = useState(String(new Date().getFullYear()));
-  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const { expenses, expensesLoaded, setExpenses, ensureExpenses } = useAdminData();
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!expensesLoaded);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
 
@@ -47,15 +48,14 @@ export default function ExpensesPage() {
 
   const loadExpenses = useCallback(async () => {
     try {
-      const data = await getExpenses(token);
-      setExpenses(data);
+      await ensureExpenses();
     } catch (e) {
       console.error(e);
       toast.error(e instanceof Error ? e.message : 'Action failed');
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [ensureExpenses, toast]);
 
   useEffect(() => {
     loadExpenses();

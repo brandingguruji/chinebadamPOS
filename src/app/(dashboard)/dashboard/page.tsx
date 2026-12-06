@@ -3,7 +3,8 @@
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { getToken } from '@/lib/auth';
-import { getDashboardStats, getStocks, updateStock, getBulkOrders } from '@/lib/api';
+import { updateStock } from '@/lib/api';
+import { useAdminData } from '@/components/AdminDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { loadStoreSettings, saveStoreSettingsToDB, resolvePublicMenuUrl, type StoreType, type StoreStatus } from '@/lib/settings';
 import { ThermalReceiptModal, type ReceiptData } from '@/components/ThermalReceiptModal';
@@ -85,11 +86,19 @@ function StatCard({
 }
 
 export default function DashboardPage() {
+  const {
+    stocks,
+    setStocks,
+    ensureStocks,
+    bulkOrders,
+    ensureBulkOrders,
+    getCachedStats,
+    fetchStats,
+  } = useAdminData();
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [lowStocks, setLowStocks] = useState<StockItem[]>([]);
-  const [bulkOrders, setBulkOrders] = useState<BulkOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<DashboardStats | null>(() => getCachedStats(getTodayStr()) ?? null);
+  const [loading, setLoading] = useState<boolean>(() => !getCachedStats(getTodayStr()));
+  const lowStocks = stocks.filter((item) => item.quantity <= item.minThreshold);
   const [restockingId, setRestockingId] = useState<string | null>(null);
   const [storeType, setStoreType] = useState<StoreType>('big');
   const [storeName, setStoreName] = useState('Chinebadam');
@@ -117,17 +126,21 @@ export default function DashboardPage() {
   useEffect(() => {
     const token = getToken();
     if (!token) return;
-    setLoading(true);
+    const cached = getCachedStats(selectedDate);
+    if (cached) {
+      setStats(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     Promise.all([
-      getDashboardStats(token, selectedDate),
-      getStocks(token).catch(() => []),
-      getBulkOrders(token).catch(() => []),
+      fetchStats(selectedDate),
+      ensureStocks().catch(() => []),
+      ensureBulkOrders().catch(() => []),
     ])
-      .then(([s, st, bo]) => {
+      .then(([s, st]) => {
         setStats(s);
-        setBulkOrders(bo);
         const low = st.filter((item) => item.quantity <= item.minThreshold);
-        setLowStocks(low);
         if (low.length > 0 && !alertedRef.current) {
           alertedRef.current = true;
           toast.error(
@@ -137,7 +150,7 @@ export default function DashboardPage() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [selectedDate, toast]);
+  }, [selectedDate, toast, getCachedStats, fetchStats, ensureStocks, ensureBulkOrders]);
 
   async function handleDashboardStatusChange(nextStatus: StoreStatus) {
     const token = getToken();
@@ -166,11 +179,7 @@ export default function DashboardPage() {
     setRestockingId(item.id);
     try {
       const updated = await updateStock(token, item.id, { quantity: item.quantity + 5 });
-      setLowStocks((prev) =>
-        prev
-          .map((s) => (s.id === updated.id ? updated : s))
-          .filter((s) => s.quantity <= s.minThreshold)
-      );
+      setStocks((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
       window.dispatchEvent(new Event('pos-stocks-updated'));
       toast.success(`Restocked ${updated.name} (+5 ${updated.unit})`);
     } catch (e) {
@@ -527,48 +536,127 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Daily Breakdown Table (Last 7 Days) */}
-            {stats?.dailyAnalytics && stats.dailyAnalytics.length > 0 && (
-              <div className="overflow-x-auto border border-slate-100 rounded-xl">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-100 text-slate-500 uppercase text-[10px]">
-                      <th className="text-left px-4 py-2.5 font-bold">Date (Last 7 Days)</th>
-                      <th className="text-center px-4 py-2.5 font-bold">Visits</th>
-                      <th className="text-center px-4 py-2.5 font-bold">Unique</th>
-                      <th className="text-center px-4 py-2.5 font-bold">WhatsApp Queries</th>
-                      <th className="text-center px-4 py-2.5 font-bold">Orders Bought</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {stats.dailyAnalytics.map((row) => (
-                      <tr key={row.date} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-2.5 font-semibold text-slate-700">
-                          {formatDate(row.date)}
-                          {row.date === today && (
-                            <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-800">
-                              Today
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-2.5 text-center font-bold text-indigo-700">
-                          {row.visits}
-                        </td>
-                        <td className="px-4 py-2.5 text-center text-slate-600">
-                          {row.uniqueVisitors}
-                        </td>
-                        <td className="px-4 py-2.5 text-center font-bold text-emerald-700">
-                          {row.whatsappQueries}
-                        </td>
-                        <td className="px-4 py-2.5 text-center font-bold text-teal-700">
-                          {row.ordersBought}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            {/* Last 7 Days Analytics Bar Graph */}
+            {stats?.dailyAnalytics && stats.dailyAnalytics.length > 0 && (() => {
+              const chartDays = [...stats.dailyAnalytics].reverse();
+              const maxVal = Math.max(
+                1,
+                ...chartDays.map((r) => Math.max(r.visits, r.whatsappQueries, r.ordersBought))
+              );
+              return (
+                <div className="border border-slate-100 rounded-2xl p-4 sm:p-5 bg-slate-50/50 space-y-4">
+                  {/* Chart Header + Legend */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-slate-700">
+                      Last 7 Days Trend
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-indigo-500" />
+                        Visits
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-[#25D366]" />
+                        WA Queries
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-[#0D9488]" />
+                        Bought
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Responsive Grouped Bar Chart */}
+                  <div className="relative pt-5 pb-1">
+                    {/* Subtle Horizontal Grid Lines */}
+                    <div className="pointer-events-none absolute inset-x-0 top-5 bottom-8 flex flex-col justify-between">
+                      {[0, 1, 2, 3].map((line) => (
+                        <div key={line} className="border-t border-dashed border-slate-200/90 w-full" />
+                      ))}
+                    </div>
+
+                    <div className="relative z-10 grid grid-cols-7 gap-1.5 sm:gap-3 items-end h-44">
+                      {chartDays.map((row) => {
+                        const visitPct = row.visits > 0 ? Math.max(8, Math.round((row.visits / maxVal) * 100)) : 0;
+                        const waPct =
+                          row.whatsappQueries > 0
+                            ? Math.max(8, Math.round((row.whatsappQueries / maxVal) * 100))
+                            : 0;
+                        const boughtPct =
+                          row.ordersBought > 0
+                            ? Math.max(8, Math.round((row.ordersBought / maxVal) * 100))
+                            : 0;
+                        const dObj = new Date(row.date + 'T00:00:00');
+                        const shortLabel = Number.isNaN(dObj.getTime())
+                          ? row.date.slice(5)
+                          : dObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+                        const isToday = row.date === today;
+
+                        return (
+                          <div
+                            key={row.date}
+                            className="flex flex-col items-center h-full justify-end group"
+                            title={`${shortLabel}: ${row.visits} visits (${row.uniqueVisitors} unique), ${row.whatsappQueries} WA queries, ${row.ordersBought} bought`}
+                          >
+                            {/* Bars */}
+                            <div className="w-full flex-1 flex items-end justify-center gap-0.5 sm:gap-1 pb-2">
+                              {/* Visits Bar */}
+                              <div className="flex flex-col items-center justify-end h-full w-2.5 sm:w-4">
+                                {row.visits > 0 && (
+                                  <span className="text-[9px] sm:text-[10px] font-bold text-indigo-700 mb-0.5 leading-none">
+                                    {row.visits}
+                                  </span>
+                                )}
+                                <div
+                                  className="w-full rounded-t-md bg-indigo-500 transition-all duration-300"
+                                  style={{ height: visitPct > 0 ? `${visitPct}%` : '3px', opacity: visitPct > 0 ? 1 : 0.18 }}
+                                />
+                              </div>
+
+                              {/* WA Queries Bar */}
+                              <div className="flex flex-col items-center justify-end h-full w-2.5 sm:w-4">
+                                {row.whatsappQueries > 0 && (
+                                  <span className="text-[9px] sm:text-[10px] font-bold text-emerald-700 mb-0.5 leading-none">
+                                    {row.whatsappQueries}
+                                  </span>
+                                )}
+                                <div
+                                  className="w-full rounded-t-md bg-[#25D366] transition-all duration-300"
+                                  style={{ height: waPct > 0 ? `${waPct}%` : '3px', opacity: waPct > 0 ? 1 : 0.18 }}
+                                />
+                              </div>
+
+                              {/* Orders Bought Bar */}
+                              <div className="flex flex-col items-center justify-end h-full w-2.5 sm:w-4">
+                                {row.ordersBought > 0 && (
+                                  <span className="text-[9px] sm:text-[10px] font-bold text-teal-700 mb-0.5 leading-none">
+                                    {row.ordersBought}
+                                  </span>
+                                )}
+                                <div
+                                  className="w-full rounded-t-md bg-[#0D9488] transition-all duration-300"
+                                  style={{ height: boughtPct > 0 ? `${boughtPct}%` : '3px', opacity: boughtPct > 0 ? 1 : 0.18 }}
+                                />
+                              </div>
+                            </div>
+
+                            {/* X-Axis Date Label */}
+                            <div
+                              className={clsx(
+                                'text-[9px] sm:text-[11px] font-semibold leading-tight text-center truncate w-full',
+                                isToday ? 'text-teal-700 font-extrabold' : 'text-slate-500'
+                              )}
+                            >
+                              {isToday ? 'Today' : shortLabel}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Bulk / Party Orders Summary Section */}

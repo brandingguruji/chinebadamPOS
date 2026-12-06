@@ -3,7 +3,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { getToken } from '@/lib/auth';
-import { getMonthlyReport, deleteOrder, deleteExpense } from '@/lib/api';
+import { deleteOrder, deleteExpense } from '@/lib/api';
+import { useAdminData } from '@/components/AdminDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
 import type { MonthlyReport } from '@/types';
@@ -32,8 +33,10 @@ export default function ReportsPage() {
   const [monthValue, setMonthValue] = useState(currentMonthStr());
   const [yearValue, setYearValue] = useState(currentYearStr());
 
-  const [report, setReport] = useState<MonthlyReport | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { getCachedReport, fetchReport } = useAdminData();
+  const initKey = `monthly_${currentMonthStr()}`;
+  const [report, setReport] = useState<MonthlyReport | null>(() => getCachedReport(initKey) ?? null);
+  const [loading, setLoading] = useState<boolean>(() => !getCachedReport(initKey));
   const [orderPage, setOrderPage] = useState(1);
   const [expPage, setExpPage] = useState(1);
   const PAGE_SIZE = 8;
@@ -42,17 +45,24 @@ export default function ReportsPage() {
   const token = getToken() ?? '';
   const activeValue = period === 'daily' ? dayValue : period === 'yearly' ? yearValue : monthValue;
 
-  const loadReport = useCallback(async () => {
-    setLoading(true);
+  const loadReport = useCallback(async (force = false) => {
+    const key = `${period}_${activeValue}`;
+    const cached = getCachedReport(key);
+    if (cached && !force) {
+      setReport(cached);
+      setLoading(false);
+    } else if (!cached) {
+      setLoading(true);
+    }
     try {
-      const data = await getMonthlyReport(token, activeValue, period);
+      const data = await fetchReport(activeValue, period, force);
       setReport(data);
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
-  }, [token, activeValue, period]);
+  }, [activeValue, period, getCachedReport, fetchReport]);
 
   useEffect(() => {
     loadReport();
@@ -67,7 +77,7 @@ export default function ReportsPage() {
     try {
       await deleteOrder(token, id);
       toast.success(`Deleted order ${num}`);
-      loadReport();
+      loadReport(true);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to delete order');
     }
@@ -78,7 +88,7 @@ export default function ReportsPage() {
     try {
       await deleteExpense(token, id);
       toast.success(`Deleted expense "${desc}"`);
-      loadReport();
+      loadReport(true);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to delete expense');
     }

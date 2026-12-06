@@ -3,6 +3,7 @@
 import { useEffect, useState, FormEvent, ChangeEvent } from 'react';
 import { getToken } from '@/lib/auth';
 import { useToast } from '@/components/ToastProvider';
+import { useAdminData } from '@/components/AdminDataContext';
 import { Pagination } from '@/components/Pagination';
 import {
   getDishes,
@@ -79,9 +80,16 @@ function parseCsvText(text: string): string[][] {
 }
 
 export default function ManageDishesPage() {
-  const [dishes, setDishes] = useState<Dish[]>([]);
-  const [categoriesList, setCategoriesList] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    dishes,
+    dishesLoaded,
+    setDishes,
+    categories: categoriesList,
+    setCategories: setCategoriesList,
+    ensureDishes,
+    ensureCategories,
+  } = useAdminData();
+  const [loading, setLoading] = useState(!dishesLoaded);
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -124,14 +132,10 @@ export default function ManageDishesPage() {
   const toast = useToast();
 
   useEffect(() => {
-    Promise.all([getDishes(token), getCategories(token)])
-      .then(([d, c]) => {
-        setDishes(d);
-        setCategoriesList(c);
-      })
+    Promise.all([ensureDishes(), ensureCategories()])
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [token]);
+  }, [ensureDishes, ensureCategories]);
 
   // Combine MongoDB categories + any category strings already on dishes
   const allCategoryNames = Array.from(

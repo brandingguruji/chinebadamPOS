@@ -23,25 +23,51 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const statusParam = searchParams.get('status');
   const dateParam = searchParams.get('date');
+  const fromParam = searchParams.get('from');
+  const toParam = searchParams.get('to');
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const conditions: any[] = [];
   if (statusParam) {
     conditions.push({ status: { $in: statusParam.split(',') } });
   }
-  if (dateParam && dateParam !== 'all') {
-    const parts = dateParam.split('-').map(Number);
-    if (parts.length === 3 && !parts.some(Number.isNaN)) {
-      const [y, m, d] = parts;
-      const start = new Date(y, m - 1, d, 0, 0, 0, 0);
-      const end = new Date(y, m - 1, d + 1, 0, 0, 0, 0);
-      conditions.push({
-        $or: [
-          { createdAt: { $gte: start, $lt: end } },
-          { date: { $gte: start, $lt: end } },
-        ],
-      });
+
+  const parseISTDayStart = (s: string) => {
+    const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    return new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00.000+05:30`);
+  };
+  const parseISTDayEnd = (s: string) => {
+    const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    return new Date(`${m[1]}-${m[2]}-${m[3]}T23:59:59.999+05:30`);
+  };
+
+  let rangeStart: Date | null = null;
+  let rangeEnd: Date | null = null;
+
+  if (fromParam || toParam) {
+    if (fromParam) rangeStart = parseISTDayStart(fromParam);
+    if (toParam) rangeEnd = parseISTDayEnd(toParam);
+  } else if (dateParam && dateParam !== 'all') {
+    if (dateParam.startsWith('range:')) {
+      const [, fStr, tStr] = dateParam.split(':');
+      if (fStr) rangeStart = parseISTDayStart(fStr);
+      if (tStr) rangeEnd = parseISTDayEnd(tStr);
+    } else {
+      rangeStart = parseISTDayStart(dateParam);
+      rangeEnd = parseISTDayEnd(dateParam);
     }
+  }
+
+  if (rangeStart || rangeEnd) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dateCond: Record<string, any> = {};
+    if (rangeStart) dateCond.$gte = rangeStart;
+    if (rangeEnd) dateCond.$lte = rangeEnd;
+    conditions.push({
+      $or: [{ createdAt: dateCond }, { date: dateCond }],
+    });
   }
 
   const query = conditions.length > 0 ? { $and: conditions } : {};

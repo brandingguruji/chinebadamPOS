@@ -4,10 +4,11 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { useToast } from '@/components/ToastProvider';
-import { getDishes, getTables, getOrders, createOrder, updateOrder, deleteOrder, getOrderQueries, convertOrderQuery, deleteOrderQuery } from '@/lib/api';
+import { createOrder, updateOrder, deleteOrder, getOrderQueries, convertOrderQuery, deleteOrderQuery } from '@/lib/api';
+import { useAdminData } from '@/components/AdminDataContext';
 import { loadStoreSettings, type StoreType } from '@/lib/settings';
 import { ThermalReceiptModal, type ReceiptData } from '@/components/ThermalReceiptModal';
-import type { Dish, Table, Order, OrderItem, OrderQuery } from '@/types';
+import type { Dish, Order, OrderItem, OrderQuery } from '@/types';
 import clsx from 'clsx';
 import {
   Search,
@@ -40,10 +41,10 @@ function getTodayStr() {
 
 export default function QuickPOSPage() {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
-  const [dayOrders, setDayOrders] = useState<Order[]>([]);
-  const [dishes, setDishes] = useState<Dish[]>([]);
-  const [tables, setTables] = useState<Table[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { dishes: allDishes, dishesLoaded, tables, ensureDishes, ensureTables, getCachedOrders, fetchOrdersByDate } = useAdminData();
+  const dishes = allDishes.filter((item) => item.available !== false);
+  const [dayOrders, setDayOrders] = useState<Order[]>(() => getCachedOrders(getTodayStr()) ?? []);
+  const [loading, setLoading] = useState(!dishesLoaded);
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
@@ -88,23 +89,23 @@ export default function QuickPOSPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [d, t, o, q] = await Promise.all([
-        getDishes(token),
-        getTables(token),
-        getOrders(token, undefined, selectedDate),
+      const [, t, o, q] = await Promise.all([
+        ensureDishes(),
+        ensureTables(),
+        fetchOrdersByDate(selectedDate),
         getOrderQueries(token, 'Pending').catch(() => []),
       ]);
-      setDishes(d.filter((item) => item.available !== false));
-      setTables(t);
       setDayOrders(o);
       setOrderQueries(q);
-      if (t.length > 0 && !selectedTableId) setSelectedTableId(t[0].id);
+      if (t.length > 0) {
+        setSelectedTableId((prev) => prev || t[0].id);
+      }
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
-  }, [token, selectedTableId, selectedDate]);
+  }, [token, selectedDate, ensureDishes, ensureTables, fetchOrdersByDate]);
 
   useEffect(() => {
     loadData();
