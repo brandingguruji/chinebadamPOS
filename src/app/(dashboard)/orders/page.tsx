@@ -415,22 +415,25 @@ export default function OrdersListPage() {
         </div>
       </div>
 
-      {/* Orders List */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      {/* Orders List (Distinct Separated Cards) */}
+      <div className="space-y-3.5">
         {loading ? (
-          <div className="flex items-center justify-center h-48">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-center h-48">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
           </div>
         ) : paginated.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-400">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-10 text-center text-sm text-slate-400">
             No orders found for the selected filter.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="space-y-3.5">
             {paginated.map((o) => {
               const fromWeb = isWebsiteOrder(o);
               return (
-                <div key={o.id} className="p-4 sm:p-5 hover:bg-slate-50/60 transition space-y-2.5">
+                <div
+                  key={o.id}
+                  className="bg-white rounded-2xl border border-slate-200/90 hover:border-teal-300 shadow-sm p-4 sm:p-5 transition space-y-3"
+                >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -555,12 +558,16 @@ export default function OrdersListPage() {
           </div>
         )}
 
-        <Pagination
-          currentPage={page}
-          totalItems={filtered.length}
-          pageSize={PAGE_SIZE}
-          onPageChange={setPage}
-        />
+        {filtered.length > 0 && (
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <Pagination
+              currentPage={page}
+              totalItems={filtered.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </div>
+        )}
       </div>
 
       {/* Edit Order Modal (Price, Date, Customer, Status & Reason) */}

@@ -82,6 +82,61 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Check repeat-order-within-X-days rule (also auto-detected for legacy offers mentioning "repeat order" + "week")
+    let repeatWithinDays = Math.max(0, Math.floor(Number(offer.repeatWithinDays) || 0));
+    if (
+      !isFirstOrderOnly &&
+      repeatWithinDays === 0 &&
+      offer.repeatWithinDays === undefined &&
+      /repeat\s*order/i.test(`${offer.title || ''} ${offer.subtitle || ''}`) &&
+      /week|7\s*day/i.test(`${offer.title || ''} ${offer.subtitle || ''}`)
+    ) {
+      repeatWithinDays = 7;
+    }
+
+    if (!isFirstOrderOnly && repeatWithinDays > 0) {
+      const normPhone = normalizePhone(rawPhone);
+      if (normPhone.length < 10) {
+        return NextResponse.json(
+          {
+            valid: false,
+            error: `Enter your 10-digit phone number above to validate repeat-order coupon ${rawCode}.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const cutoffDate = new Date(Date.now() - repeatWithinDays * 24 * 60 * 60 * 1000);
+      const phoneRegex = new RegExp(`${normPhone}$`);
+
+      const [recentCustomer, recentOrder, recentBulk] = await Promise.all([
+        CustomerModel.findOne({
+          phone: { $regex: phoneRegex },
+          totalOrders: { $gt: 0 },
+          lastVisit: { $gte: cutoffDate },
+        }).lean(),
+        OrderModel.findOne({
+          customerName: { $regex: normPhone },
+          $or: [{ createdAt: { $gte: cutoffDate } }, { date: { $gte: cutoffDate } }],
+        }).lean(),
+        BulkOrderModel.findOne({
+          phone: { $regex: phoneRegex },
+          status: { $ne: 'Cancelled' },
+          createdAt: { $gte: cutoffDate },
+        }).lean(),
+      ]);
+
+      if (!recentCustomer && !recentOrder && !recentBulk) {
+        return NextResponse.json(
+          {
+            valid: false,
+            error: `Coupon ${rawCode} is valid only for repeat orders within ${repeatWithinDays} days of your last order.`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // Calculate discount (supports configured discountType/discountValue, plus smart fallback for legacy offers)
     let discountType: 'none' | 'percent' | 'flat' =
       offer.discountType === 'percent' || offer.discountType === 'flat' ? offer.discountType : 'none';
@@ -117,6 +172,7 @@ export async function POST(request: NextRequest) {
       discountValue,
       minOrderAmount,
       firstOrderOnly: isFirstOrderOnly,
+      repeatWithinDays,
       discount,
       finalTotal,
     });

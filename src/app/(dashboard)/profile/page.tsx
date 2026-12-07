@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 export default function ProfileRedirectPage() {
   const router = useRouter();
   useEffect(() => {
-    router.replace('/settings');
+    router.replace('/settings/profile');
   }, [router]);
   return null;
 }

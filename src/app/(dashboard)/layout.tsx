@@ -33,6 +33,12 @@ import {
   ShoppingBag,
   MessageCircle,
   Radio,
+  Store,
+  Globe,
+  Tag,
+  Sparkles,
+  Receipt,
+  User,
 } from 'lucide-react';
 
 const PRIMARY_NAV = [
@@ -55,8 +61,13 @@ const FINANCE_SUB_ITEMS = [
   { label: 'Expenses', href: '/expenses', icon: Wallet },
 ];
 
-const BOTTOM_ITEMS = [
-  { label: 'Settings', href: '/settings', icon: Settings },
+const SETTINGS_SUB_ITEMS = [
+  { label: 'Store Profile', href: '/settings/store', icon: Store },
+  { label: 'Live Status & Menu', href: '/settings/live-menu', icon: Globe },
+  { label: 'Offers & Coupons', href: '/settings/offers', icon: Tag },
+  { label: 'Platforms & Reviews', href: '/settings/platforms', icon: Sparkles },
+  { label: 'Billing & Tax', href: '/settings/billing', icon: Receipt },
+  { label: 'Profile & Login', href: '/settings/profile', icon: User },
 ];
 
 const MOBILE_TABS = [
@@ -100,16 +111,23 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const isFinanceSection = FINANCE_SUB_ITEMS.some(
     (item) => pathname === item.href || pathname.startsWith(item.href + '/')
   );
+  const isSettingsSection =
+    pathname === '/settings' ||
+    SETTINGS_SUB_ITEMS.some(
+      (item) => pathname === item.href || pathname.startsWith(item.href + '/')
+    );
 
   const [menuGroupOpen, setMenuGroupOpen] = useState(isMenuSection);
   const [financeGroupOpen, setFinanceGroupOpen] = useState(isFinanceSection);
+  const [settingsGroupOpen, setSettingsGroupOpen] = useState(isSettingsSection);
 
   useEffect(() => {
     setMobileMenuOpen(false);
     setProfileMenuOpen(false);
     if (isMenuSection) setMenuGroupOpen(true);
     if (isFinanceSection) setFinanceGroupOpen(true);
-  }, [pathname, isMenuSection, isFinanceSection]);
+    if (isSettingsSection) setSettingsGroupOpen(true);
+  }, [pathname, isMenuSection, isFinanceSection, isSettingsSection]);
 
   useEffect(() => {
     const syncBrand = () => {
@@ -491,24 +509,49 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           </a>
         </div>
 
-        {BOTTOM_ITEMS.map(({ label, href, icon: Icon }) => {
-          const active = pathname === href;
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={clsx(
-                'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all',
-                active
-                  ? 'bg-slate-100/90 text-slate-900 font-semibold'
-                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
-              )}
-            >
-              <Icon size={17} className={active ? 'text-teal-600' : 'text-slate-400'} />
-              {label}
-            </Link>
-          );
-        })}
+        {/* Submenu Group 3: Settings */}
+        <div className="pt-0.5">
+          <button
+            type="button"
+            onClick={() => setSettingsGroupOpen((v) => !v)}
+            className={clsx(
+              'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all',
+              isSettingsSection
+                ? 'bg-slate-100/90 text-slate-900 font-semibold'
+                : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+            )}
+          >
+            <Settings size={17} className={isSettingsSection ? 'text-teal-600' : 'text-slate-400'} />
+            <span className="flex-1 text-left">Settings</span>
+            <ChevronDown
+              size={15}
+              className={clsx('text-slate-400 transition-transform duration-200', settingsGroupOpen && 'rotate-180')}
+            />
+          </button>
+
+          {settingsGroupOpen && (
+            <div className="mt-1 ml-4 pl-3 border-l border-slate-200 space-y-1">
+              {SETTINGS_SUB_ITEMS.map(({ label, href, icon: Icon }) => {
+                const active = pathname === href || pathname.startsWith(href + '/');
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={clsx(
+                      'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-all',
+                      active
+                        ? 'bg-[#E6F4F1] text-[#0F766E] font-semibold'
+                        : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                    )}
+                  >
+                    <Icon size={15} className={active ? 'text-[#0D9488]' : 'text-slate-400'} />
+                    <span className="flex-1 truncate">{label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         <button
           onClick={handleLogout}
@@ -606,11 +649,18 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                       <div className="text-[11px] text-slate-400 capitalize">{role}</div>
                     </div>
                     <Link
-                      href="/settings"
+                      href="/settings/profile"
+                      className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <User size={15} className="text-slate-400" />
+                      Profile &amp; Login
+                    </Link>
+                    <Link
+                      href="/settings/store"
                       className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
                       <Settings size={15} className="text-slate-400" />
-                      Settings &amp; Profile
+                      Store Settings
                     </Link>
                     <div className="my-1 border-t border-slate-100" />
                     <button

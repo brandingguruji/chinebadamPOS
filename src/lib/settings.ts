@@ -11,6 +11,7 @@ export interface StoreOffer {
   discountValue?: number;
   minOrderAmount?: number;
   firstOrderOnly?: boolean;
+  repeatWithinDays?: number;
   active: boolean;
 }
 

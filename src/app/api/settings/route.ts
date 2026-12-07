@@ -129,6 +129,7 @@ export async function PUT(request: NextRequest) {
               discountValue?: number | string;
               minOrderAmount?: number | string;
               firstOrderOnly?: boolean;
+              repeatWithinDays?: number | string;
               active?: boolean;
             }, idx: number) => {
               const dType =
@@ -145,6 +146,7 @@ export async function PUT(request: NextRequest) {
                 discountValue: dType === 'percent' ? Math.min(100, dVal) : dVal,
                 minOrderAmount: minAmt,
                 firstOrderOnly: Boolean(o.firstOrderOnly),
+                repeatWithinDays: Boolean(o.firstOrderOnly) ? 0 : Math.max(0, Math.floor(Number(o.repeatWithinDays) || 0)),
                 active: o.active !== false,
               };
             })

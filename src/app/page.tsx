@@ -35,6 +35,7 @@ interface PublicOffer {
   discountValue?: number;
   minOrderAmount?: number;
   firstOrderOnly?: boolean;
+  repeatWithinDays?: number;
   active?: boolean;
 }
 

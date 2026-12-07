@@ -211,6 +211,7 @@ const StoreSettingsSchema = new Schema(
             discountValue: { type: Number, default: 0 },
             minOrderAmount: { type: Number, default: 0 },
             firstOrderOnly: { type: Boolean, default: false },
+            repeatWithinDays: { type: Number, default: 0 },
             active: { type: Boolean, default: true },
           },
           { _id: false }

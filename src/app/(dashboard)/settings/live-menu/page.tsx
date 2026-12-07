@@ -1,0 +1,270 @@
+'use client';
+
+import { useEffect, useState, FormEvent } from 'react';
+import {
+  Globe,
+  AlertTriangle,
+  MessageCircle,
+  Copy,
+  ExternalLink,
+  CheckCircle2,
+} from 'lucide-react';
+import clsx from 'clsx';
+import { useToast } from '@/components/ToastProvider';
+import { resolvePublicMenuUrl, type StoreStatus } from '@/lib/settings';
+import { formatTime12Hour } from '@/lib/schedule';
+import { useStoreSettings } from '@/lib/useStoreSettings';
+
+export default function LiveMenuSettingsPage() {
+  const { settings, saving, error, saved, savePartial } = useStoreSettings();
+  const [storeStatus, setStoreStatus] = useState<StoreStatus>(settings.storeStatus);
+  const [storeStatusNote, setStoreStatusNote] = useState(settings.storeStatusNote);
+  const [autoScheduleEnabled, setAutoScheduleEnabled] = useState(settings.autoScheduleEnabled);
+  const [openTime, setOpenTime] = useState(settings.openTime);
+  const [closeTime, setCloseTime] = useState(settings.closeTime);
+  const [whatsappLink, setWhatsappLink] = useState(settings.whatsappLink);
+  const [publicUrl, setPublicUrl] = useState(settings.publicUrl);
+
+  const toast = useToast();
+
+  useEffect(() => {
+    setStoreStatus(settings.storeStatus || 'open');
+    setStoreStatusNote(settings.storeStatusNote || '');
+    setAutoScheduleEnabled(settings.autoScheduleEnabled !== false);
+    setOpenTime(settings.openTime || '11:00');
+    setCloseTime(settings.closeTime || '22:00');
+    setWhatsappLink(settings.whatsappLink || '');
+    setPublicUrl(settings.publicUrl || 'https://chinebadam-pos.vercel.app');
+  }, [settings]);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    try {
+      await savePartial({
+        storeStatus,
+        storeStatusNote: storeStatusNote.trim(),
+        autoScheduleEnabled,
+        openTime,
+        closeTime,
+        whatsappLink: whatsappLink.trim(),
+        publicUrl: publicUrl.trim(),
+      });
+      toast.success('Live status & public menu settings saved');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save settings');
+    }
+  }
+
+  return (
+    <div className="p-4 sm:p-6 max-w-3xl space-y-5">
+      <div className="flex items-center gap-3">
+        <div
+          className={clsx(
+            'w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0',
+            storeStatus === 'open' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+          )}
+        >
+          <Globe size={20} />
+        </div>
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-800">Live Status &amp; Public Menu</h1>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Control open/close alerts, daily IST auto-schedule, WhatsApp ordering, and your public menu link.
+          </p>
+        </div>
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 sm:p-6 space-y-5"
+      >
+        {error && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-xl px-4 py-3">
+            {error}
+          </div>
+        )}
+        {saved && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-xl px-4 py-3 flex items-center gap-2">
+            <CheckCircle2 size={14} />
+            Live status &amp; menu settings saved.
+          </div>
+        )}
+
+        {/* Live Store Availability Status */}
+        <div
+          className={clsx(
+            'p-4 rounded-xl border space-y-2.5 transition',
+            storeStatus === 'open'
+              ? 'bg-emerald-50/60 border-emerald-200/80'
+              : 'bg-rose-50/70 border-rose-200'
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <AlertTriangle
+                size={14}
+                className={storeStatus === 'open' ? 'text-emerald-600' : 'text-rose-600'}
+              />
+              Live Store Status (Public Menu Alert)
+            </label>
+            <span
+              className={clsx(
+                'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full',
+                storeStatus === 'open'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-rose-100 text-rose-700'
+              )}
+            >
+              {storeStatus === 'open' ? 'Accepting Orders' : 'Orders Paused'}
+            </span>
+          </div>
+
+          <select
+            value={storeStatus}
+            onChange={(e) => setStoreStatus(e.target.value as StoreStatus)}
+            className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium text-slate-800"
+          >
+            <option value="open">Open — Accepting Orders Normally</option>
+            <option value="closed_today">Closed Today</option>
+            <option value="temp_closed">Temporarily Closed</option>
+            <option value="staff_issue">Closed — Staff Issue</option>
+            <option value="high_demand">Paused — High Demand / Kitchen Busy</option>
+            <option value="holiday">Closed — Holiday / Festival</option>
+          </select>
+
+          {storeStatus !== 'open' && (
+            <input
+              type="text"
+              value={storeStatusNote}
+              onChange={(e) => setStoreStatusNote(e.target.value)}
+              placeholder="Optional note (e.g. Will reopen tomorrow at 11 AM)"
+              className="w-full px-3.5 py-2 text-xs bg-white border border-rose-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-400"
+            />
+          )}
+        </div>
+
+        {/* Auto Daily Open & Close Schedule (IST) */}
+        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoScheduleEnabled}
+                onChange={(e) => setAutoScheduleEnabled(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
+              />
+              Auto Open &amp; Close Daily (IST)
+            </label>
+            <span className="text-[11px] font-semibold text-teal-700">
+              {autoScheduleEnabled
+                ? `${formatTime12Hour(openTime)} – ${formatTime12Hour(closeTime)}`
+                : 'Manual only'}
+            </span>
+          </div>
+
+          <div className={clsx('grid grid-cols-2 gap-3', !autoScheduleEnabled && 'opacity-50')}>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Morning Open Time
+              </label>
+              <input
+                type="time"
+                disabled={!autoScheduleEnabled}
+                value={openTime}
+                onChange={(e) => setOpenTime(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Night Close Time
+              </label>
+              <input
+                type="time"
+                disabled={!autoScheduleEnabled}
+                value={closeTime}
+                onChange={(e) => setCloseTime(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100"
+              />
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            After <strong>{formatTime12Hour(closeTime)}</strong>, the public menu automatically shows
+            &quot;Store is Closed Now&quot; and reopens automatically at{' '}
+            <strong>{formatTime12Hour(openTime)}</strong> next morning.
+          </p>
+        </div>
+
+        {/* WhatsApp Order Link / Number */}
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
+            <MessageCircle size={13} className="text-[#25D366]" />
+            WhatsApp Order Link or Number
+          </label>
+          <input
+            type="text"
+            value={whatsappLink}
+            onChange={(e) => setWhatsappLink(e.target.value)}
+            placeholder="e.g. https://wa.me/917439682218 or 7439682218"
+            className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+          <p className="text-[11px] text-slate-400 mt-1">
+            Used when customers tap &quot;Send Order on WhatsApp&quot;. Falls back to Store Phone if empty.
+          </p>
+        </div>
+
+        {/* Public Digital Menu Share Box */}
+        <div className="p-4 rounded-xl bg-teal-50/70 border border-teal-200/80 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-teal-900">Public Digital Menu Link</div>
+              <div className="text-[11px] text-teal-700 truncate">
+                {resolvePublicMenuUrl(publicUrl)}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const url = resolvePublicMenuUrl(publicUrl);
+                  navigator.clipboard?.writeText(url);
+                  toast.success('Public menu link copied!');
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 hover:bg-teal-100 text-xs font-bold transition"
+              >
+                <Copy size={12} />
+                Copy
+              </button>
+              <a
+                href={resolvePublicMenuUrl(publicUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold transition"
+              >
+                <ExternalLink size={12} />
+                Open
+              </a>
+            </div>
+          </div>
+          <input
+            type="url"
+            value={publicUrl}
+            onChange={(e) => setPublicUrl(e.target.value)}
+            placeholder="https://chinebadam-pos.vercel.app"
+            className="w-full px-3 py-1.5 text-xs bg-white border border-teal-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+        </div>
+
+        <div className="pt-2 border-t border-slate-100 flex justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] disabled:bg-teal-300 text-white text-xs font-bold transition shadow-sm"
+          >
+            {saving ? 'Saving...' : 'Save Live Status & Menu'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
