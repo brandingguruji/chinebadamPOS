@@ -12,6 +12,7 @@ import {
 import clsx from 'clsx';
 import { useToast } from '@/components/ToastProvider';
 import { resolvePublicMenuUrl, type StoreStatus, type MenuTheme } from '@/lib/settings';
+import { MENU_COLOR_SCHEMES, type MenuColorScheme } from '@/lib/themeColors';
 import { formatTime12Hour } from '@/lib/schedule';
 import { useStoreSettings } from '@/lib/useStoreSettings';
 
@@ -25,6 +26,7 @@ export default function LiveMenuSettingsPage() {
   const [whatsappLink, setWhatsappLink] = useState(settings.whatsappLink);
   const [publicUrl, setPublicUrl] = useState(settings.publicUrl);
   const [menuTheme, setMenuTheme] = useState<MenuTheme>(settings.menuTheme || 'theme1');
+  const [menuColorScheme, setMenuColorScheme] = useState<MenuColorScheme>(settings.menuColorScheme || 'emerald');
 
   const toast = useToast();
 
@@ -37,6 +39,7 @@ export default function LiveMenuSettingsPage() {
     setWhatsappLink(settings.whatsappLink || '');
     setPublicUrl(settings.publicUrl || 'https://chinebadam-pos.vercel.app');
     setMenuTheme(settings.menuTheme === 'theme2' ? 'theme2' : 'theme1');
+    setMenuColorScheme(settings.menuColorScheme || (settings.menuTheme === 'theme2' ? 'crimson' : 'emerald'));
   }, [settings]);
 
   async function handleSubmit(e: FormEvent) {
@@ -51,6 +54,7 @@ export default function LiveMenuSettingsPage() {
         whatsappLink: whatsappLink.trim(),
         publicUrl: publicUrl.trim(),
         menuTheme,
+        menuColorScheme,
       });
       toast.success('Live status & public menu settings saved');
     } catch (err) {
@@ -93,11 +97,59 @@ export default function LiveMenuSettingsPage() {
           </div>
         )}
 
-        {/* Public Menu Theme Selector */}
+        {/* Step 1: Choose Color Combination (Applies to Selected Theme) */}
         <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold text-slate-800">
-              Public Menu Theme (Frontend Design)
+              1. Choose Color Combination
+            </label>
+            <span className="text-[11px] font-semibold text-teal-700">
+              {MENU_COLOR_SCHEMES.find((c) => c.id === menuColorScheme)?.name || 'Emerald & Gold'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {MENU_COLOR_SCHEMES.map((scheme) => {
+              const active = menuColorScheme === scheme.id;
+              return (
+                <button
+                  key={scheme.id}
+                  type="button"
+                  onClick={() => setMenuColorScheme(scheme.id)}
+                  className={clsx(
+                    'text-left p-3 rounded-xl border-2 transition space-y-2',
+                    active
+                      ? 'border-[#0D9488] bg-white shadow-sm ring-1 ring-[#0D9488]/30'
+                      : 'border-slate-200 bg-white/80 hover:border-slate-300'
+                  )}
+                >
+                  <div className="flex items-center gap-1.5">
+                    {scheme.swatches.map((hex, i) => (
+                      <span
+                        key={i}
+                        className="w-5 h-5 rounded-full border border-black/15 shadow-xs"
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-slate-900 leading-tight">{scheme.name}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{scheme.subtitle}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-slate-500">
+            This color combination automatically applies to whichever menu theme you select below.
+          </p>
+        </div>
+
+        {/* Step 2: Public Menu Theme Selector */}
+        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-800">
+              2. Choose Menu Theme Layout
             </label>
             <span className="text-[11px] font-semibold text-teal-700">
               {menuTheme === 'theme2' ? 'Theme 2 Active' : 'Theme 1 Active'}

@@ -2,6 +2,8 @@ export const SETTINGS_KEY = 'chinebadam_pos_settings';
 
 export type StoreType = 'small' | 'medium' | 'big';
 export type MenuTheme = 'theme1' | 'theme2';
+export type { MenuColorScheme } from '@/lib/themeColors';
+import { VALID_COLOR_SCHEMES, type MenuColorScheme } from '@/lib/themeColors';
 export interface StoreOffer {
   id: string;
   title: string;
@@ -49,6 +51,7 @@ export interface StoreSettings {
   currency: string;
   storeType: StoreType;
   menuTheme: MenuTheme;
+  menuColorScheme: MenuColorScheme;
   offers: StoreOffer[];
 }
 
@@ -83,6 +86,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   currency: 'INR (₹)',
   storeType: 'big',
   menuTheme: 'theme1',
+  menuColorScheme: 'emerald',
   offers: [],
 };
 
@@ -97,6 +101,11 @@ function normalizeSettings(raw: Partial<StoreSettings> | null | undefined): Stor
     ...raw,
     storeType: validType,
     menuTheme: raw.menuTheme === 'theme2' ? 'theme2' : 'theme1',
+    menuColorScheme: VALID_COLOR_SCHEMES.includes(raw.menuColorScheme as MenuColorScheme)
+      ? (raw.menuColorScheme as MenuColorScheme)
+      : raw.menuTheme === 'theme2'
+      ? 'crimson'
+      : 'emerald',
     storeStatus:
       raw.storeStatus === 'open' ||
       raw.storeStatus === 'closed_today' ||

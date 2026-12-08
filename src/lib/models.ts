@@ -199,6 +199,7 @@ const StoreSettingsSchema = new Schema(
     currency: { type: String, default: 'INR (₹)' },
     storeType: { type: String, enum: ['small', 'medium', 'big'], default: 'big' },
     menuTheme: { type: String, enum: ['theme1', 'theme2'], default: 'theme1' },
+    menuColorScheme: { type: String, default: 'emerald' },
     offers: {
       type: [
         new Schema(

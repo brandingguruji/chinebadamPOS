@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import { serializeDoc } from '@/lib/seed';
 import { StoreSettingsModel, CategoryModel, DishModel } from '@/lib/models';
 import { DEFAULT_SETTINGS } from '@/lib/settings';
+import { VALID_COLOR_SCHEMES, type MenuColorScheme } from '@/lib/themeColors';
 import { normalizeImageUrl } from '@/lib/images';
 
 export const dynamic = 'force-dynamic';
@@ -75,6 +76,11 @@ export async function GET() {
       taxRate: settingsDoc?.taxRate !== undefined ? Number(settingsDoc.taxRate) : DEFAULT_SETTINGS.taxRate,
       currency: settingsDoc?.currency ?? DEFAULT_SETTINGS.currency,
       menuTheme: settingsDoc?.menuTheme === 'theme2' ? 'theme2' : 'theme1',
+      menuColorScheme: VALID_COLOR_SCHEMES.includes(settingsDoc?.menuColorScheme as MenuColorScheme)
+        ? settingsDoc.menuColorScheme
+        : settingsDoc?.menuTheme === 'theme2'
+        ? 'crimson'
+        : 'emerald',
       offers: Array.isArray(settingsDoc?.offers)
         ? settingsDoc.offers.filter((o: { active?: boolean; title?: string }) => o?.active !== false && o?.title)
         : [],

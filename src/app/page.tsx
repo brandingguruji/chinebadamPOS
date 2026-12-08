@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import clsx from 'clsx';
 import { isWithinSchedule, formatTime12Hour } from '@/lib/schedule';
 import { Theme2TurntableMenu } from '@/components/Theme2TurntableMenu';
+import { getThemePalette } from '@/lib/themeColors';
 import {
   Search,
   MapPin,
@@ -74,6 +75,7 @@ interface PublicStore {
   taxRate: number;
   currency: string;
   menuTheme?: 'theme1' | 'theme2';
+  menuColorScheme?: string;
   offers?: PublicOffer[];
 }
 
@@ -792,6 +794,8 @@ export default function PublicMenuPage() {
     </div>
   );
 
+  const palette = getThemePalette(store.menuColorScheme, store.menuTheme === 'theme2' ? 'theme2' : 'theme1');
+
   if (store.menuTheme === 'theme2') {
     return (
       <Theme2TurntableMenu
@@ -817,7 +821,7 @@ export default function PublicMenuPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFDF7] text-slate-900">
+    <div className="min-h-screen flex flex-col text-slate-900" style={{ backgroundColor: palette.t1PageBg }}>
       {/* ── Swiggy / Zomato Style Live Store Status Alert Banner ── */}
       {isStoreClosed && statusBanner && (
         <div className={clsx('sticky top-0 z-40 shadow-md', statusBanner.bg)}>
@@ -838,7 +842,7 @@ export default function PublicMenuPage() {
       )}
 
       {/* ── Animated Sunburst Hero Banner with Floating Food & Centered Logo ── */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-[#14532d] via-[#15803d] to-[#0f766e] text-white">
+      <header className="relative overflow-hidden text-white" style={{ background: palette.t1HeroBg }}>
         {/* Rotating Sunburst Rays */}
         <div className="pointer-events-none absolute top-1/2 left-1/2 w-[1400px] h-[1400px] menu-sunburst-bg animate-spin-sunburst opacity-80" />
         {/* Soft Center Glow */}
@@ -1011,7 +1015,7 @@ export default function PublicMenuPage() {
       {/* ── Animated Moving Special Offers Banner (Below Hero, Above Categories & Order) ── */}
       {activeOffers.length > 0 && (
         <section className="w-full px-4 sm:px-6 lg:px-10 pt-5">
-          <div className="offer-banner-wrap relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-md border border-amber-300/50 py-3">
+          <div className="offer-banner-wrap relative overflow-hidden rounded-2xl text-white shadow-md border border-amber-300/50 py-3" style={{ background: palette.t1OfferBg }}>
             {/* Subtle Moving Shimmer Light Sweep */}
             <div
               className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent animate-offer-shimmer"
@@ -1294,7 +1298,7 @@ export default function PublicMenuPage() {
       </main>
 
       {/* ── Vibrant Footer with Delivery Partners & Store Info ── */}
-      <footer className="mt-10 bg-gradient-to-br from-[#0f2e22] via-[#134e4a] to-[#0f172a] text-white pb-24 lg:pb-8">
+      <footer className="mt-10 text-white pb-24 lg:pb-8" style={{ background: palette.t1FooterBg }}>
         <div className="w-full px-4 sm:px-6 lg:px-10 py-8 grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
           {/* Brand Column (Centered on Mobile, Left on Desktop) */}
           <div className="flex flex-col md:flex-row items-center md:items-start text-center md:text-left gap-3.5">

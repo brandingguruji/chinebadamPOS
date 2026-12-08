@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import { StoreSettingsModel } from '@/lib/models';
 import { verifyToken } from '@/lib/jwt';
 import { DEFAULT_SETTINGS } from '@/lib/settings';
+import { VALID_COLOR_SCHEMES, type MenuColorScheme } from '@/lib/themeColors';
 
 async function requireAuth(request: NextRequest) {
   const authHeader = request.headers.get('Authorization');
@@ -56,6 +57,11 @@ export async function GET() {
           ? doc.storeType
           : DEFAULT_SETTINGS.storeType,
       menuTheme: doc.menuTheme === 'theme2' ? 'theme2' : 'theme1',
+      menuColorScheme: VALID_COLOR_SCHEMES.includes(doc.menuColorScheme as MenuColorScheme)
+        ? doc.menuColorScheme
+        : doc.menuTheme === 'theme2'
+        ? 'crimson'
+        : 'emerald',
       offers: Array.isArray(doc.offers) ? doc.offers : [],
     });
   } catch (err) {
@@ -118,6 +124,11 @@ export async function PUT(request: NextRequest) {
       currency: String(body.currency ?? DEFAULT_SETTINGS.currency).trim() || DEFAULT_SETTINGS.currency,
       storeType,
       menuTheme: body.menuTheme === 'theme2' ? 'theme2' : 'theme1',
+      menuColorScheme: VALID_COLOR_SCHEMES.includes(body.menuColorScheme as MenuColorScheme)
+        ? body.menuColorScheme
+        : body.menuTheme === 'theme2'
+        ? 'crimson'
+        : 'emerald',
       offers: Array.isArray(body.offers)
         ? body.offers
             .filter((o: { title?: string }) => String(o?.title ?? '').trim().length > 0)
@@ -193,6 +204,11 @@ export async function PUT(request: NextRequest) {
       currency: saved.currency ?? 'INR (₹)',
       storeType: saved.storeType ?? 'big',
       menuTheme: saved.menuTheme === 'theme2' ? 'theme2' : 'theme1',
+      menuColorScheme: VALID_COLOR_SCHEMES.includes(saved.menuColorScheme as MenuColorScheme)
+        ? saved.menuColorScheme
+        : saved.menuTheme === 'theme2'
+        ? 'crimson'
+        : 'emerald',
       offers: Array.isArray(saved.offers) ? saved.offers : [],
     });
   } catch (err) {

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import clsx from 'clsx';
+import { getThemePalette } from '@/lib/themeColors';
 import {
   Search,
   ShoppingBag,
@@ -51,6 +52,7 @@ interface PublicStore {
   availableOnOwnlly?: boolean;
   ownllyLink?: string;
   availableOnPluxee?: boolean;
+  menuColorScheme?: string;
   offers?: PublicOffer[];
 }
 
@@ -197,6 +199,7 @@ export function Theme2TurntableMenu({
   const inZoomView = Boolean(selectedCategory || isSearching);
   const activeDish = focusedDish || visibleDishes[0] || null;
   const activeDishQty = activeDish ? getQty(activeDish.id) : 0;
+  const palette = getThemePalette(store.menuColorScheme, 'theme2');
   const hasDeliveryPlatforms = Boolean(
     store.availableOnZomato ||
       store.availableOnSwiggy ||
@@ -210,7 +213,7 @@ export function Theme2TurntableMenu({
       : activeOffers;
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#660B18] via-[#4A0710] to-[#2C040A] text-[#FFF8EB] selection:bg-amber-400 selection:text-[#3A050C] overflow-x-hidden">
+    <div className="min-h-screen flex flex-col text-[#FFF8EB] selection:bg-amber-400 selection:text-slate-900 overflow-x-hidden" style={{ background: palette.t2PageBg }}>
       {/* Live Store Status Alert */}
       {isStoreClosed && statusBanner && (
         <div className="sticky top-0 z-40 bg-rose-700 text-white shadow-md border-b border-amber-300/20">
@@ -232,7 +235,7 @@ export function Theme2TurntableMenu({
 
       {/* Top Crimson Floating Pill Navbar (Page Load Slide-Down) */}
       <header className="sticky top-0 z-30 w-full px-4 sm:px-6 lg:px-10 pt-4 pb-2 t2-nav-enter">
-        <div className="w-full rounded-full bg-[#7A1120]/90 backdrop-blur-md border border-amber-200/20 shadow-xl px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+        <div className="w-full rounded-full backdrop-blur-md border border-amber-200/20 shadow-xl px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3" style={{ backgroundColor: palette.t2NavBg }}>
           {/* Brand Logo + Name */}
           <button
             type="button"
@@ -341,7 +344,7 @@ export function Theme2TurntableMenu({
       {/* Top Moving Special Offers Marquee (Same Immediate Visibility as Theme 1) */}
       {activeOffers.length > 0 && (
         <section className="w-full px-4 sm:px-6 lg:px-10 pt-2 t2-fade-up">
-          <div className="offer-banner-wrap relative overflow-hidden rounded-full bg-gradient-to-r from-[#991B1B] via-[#B45309] to-[#991B1B] text-white shadow-md border border-amber-300/35 py-2">
+          <div className="offer-banner-wrap relative overflow-hidden rounded-full text-white shadow-md border border-amber-300/35 py-2" style={{ background: palette.t2OfferBg }}>
             <div
               className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-offer-shimmer"
               aria-hidden="true"
@@ -693,7 +696,7 @@ export function Theme2TurntableMenu({
             {activeDish && (
               <div
                 key={activeDish.id}
-                className="relative overflow-hidden rounded-3xl bg-[#3D060E]/90 border border-amber-300/25 shadow-2xl p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
+                className="relative overflow-hidden rounded-3xl border border-amber-300/25 shadow-2xl p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center" style={{ backgroundColor: palette.t2CardBg }}
               >
                 <div
                   className="t2-arc-enter pointer-events-none hidden lg:block absolute -right-24 top-1/2 w-[460px] h-[460px] rounded-full border-4 border-[#D6C19E]/60"
@@ -893,9 +896,10 @@ export function Theme2TurntableMenu({
       {/* Bottom Crimson Footer (Extra Bottom Padding on Mobile When Cart Bar Is Visible) */}
       <footer
         className={clsx(
-          'border-t border-amber-300/20 bg-[#7A1120] text-amber-100',
+          'border-t border-amber-300/20 text-amber-100',
           totalItems > 0 ? 'pb-24 lg:pb-0' : ''
         )}
+        style={{ backgroundColor: palette.t2FooterBg }}
       >
         <div className="w-full px-4 sm:px-6 lg:px-10 py-7 grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
           {/* Brand & Store Info */}
@@ -1065,7 +1069,7 @@ export function Theme2TurntableMenu({
       {/* Mobile Sticky Bottom Cart Bar (Matches Theme 1) */}
       {totalItems > 0 && (
         <div className="lg:hidden fixed bottom-3 inset-x-3 z-30">
-          <div className="bg-[#3A050C] rounded-2xl border-2 border-amber-400 shadow-2xl px-4 py-3 flex items-center justify-between gap-3">
+          <div className="rounded-2xl border-2 border-amber-400 shadow-2xl px-4 py-3 flex items-center justify-between gap-3" style={{ backgroundColor: palette.t2FooterBg }}>
             <button
               type="button"
               onClick={() => setCartModalOpen(true)}
