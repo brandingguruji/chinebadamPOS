@@ -55,6 +55,7 @@ export async function GET() {
         doc.storeType === 'small' || doc.storeType === 'medium' || doc.storeType === 'big'
           ? doc.storeType
           : DEFAULT_SETTINGS.storeType,
+      menuTheme: doc.menuTheme === 'theme2' ? 'theme2' : 'theme1',
       offers: Array.isArray(doc.offers) ? doc.offers : [],
     });
   } catch (err) {
@@ -116,6 +117,7 @@ export async function PUT(request: NextRequest) {
       taxRate,
       currency: String(body.currency ?? DEFAULT_SETTINGS.currency).trim() || DEFAULT_SETTINGS.currency,
       storeType,
+      menuTheme: body.menuTheme === 'theme2' ? 'theme2' : 'theme1',
       offers: Array.isArray(body.offers)
         ? body.offers
             .filter((o: { title?: string }) => String(o?.title ?? '').trim().length > 0)
@@ -190,6 +192,7 @@ export async function PUT(request: NextRequest) {
       taxRate: Number(saved.taxRate ?? 5),
       currency: saved.currency ?? 'INR (₹)',
       storeType: saved.storeType ?? 'big',
+      menuTheme: saved.menuTheme === 'theme2' ? 'theme2' : 'theme1',
       offers: Array.isArray(saved.offers) ? saved.offers : [],
     });
   } catch (err) {

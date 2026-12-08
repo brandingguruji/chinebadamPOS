@@ -198,6 +198,7 @@ const StoreSettingsSchema = new Schema(
     taxRate: { type: Number, default: 5 },
     currency: { type: String, default: 'INR (₹)' },
     storeType: { type: String, enum: ['small', 'medium', 'big'], default: 'big' },
+    menuTheme: { type: String, enum: ['theme1', 'theme2'], default: 'theme1' },
     offers: {
       type: [
         new Schema(

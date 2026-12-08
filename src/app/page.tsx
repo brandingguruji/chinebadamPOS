@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import clsx from 'clsx';
 import { isWithinSchedule, formatTime12Hour } from '@/lib/schedule';
+import { Theme2TurntableMenu } from '@/components/Theme2TurntableMenu';
 import {
   Search,
   MapPin,
@@ -72,6 +73,7 @@ interface PublicStore {
   availableOnPluxee?: boolean;
   taxRate: number;
   currency: string;
+  menuTheme?: 'theme1' | 'theme2';
   offers?: PublicOffer[];
 }
 
@@ -575,7 +577,10 @@ export default function PublicMenuPage() {
           <button
             type="button"
             onClick={() => setCartModalOpen(false)}
-            className="lg:hidden p-1.5 rounded-lg bg-white text-slate-600 shadow-xs"
+            className={clsx(
+              'p-1.5 rounded-lg bg-white text-slate-600 hover:bg-slate-100 shadow-xs transition',
+              store.menuTheme !== 'theme2' && 'lg:hidden'
+            )}
             aria-label="Close cart"
           >
             <X size={16} />
@@ -787,12 +792,36 @@ export default function PublicMenuPage() {
     </div>
   );
 
+  if (store.menuTheme === 'theme2') {
+    return (
+      <Theme2TurntableMenu
+        store={store}
+        categories={categories}
+        dishes={dishes}
+        search={search}
+        setSearch={setSearch}
+        totalItems={totalItems}
+        finalTotal={finalTotal}
+        getQty={getQty}
+        addItem={addItem}
+        updateQty={updateQty}
+        isStoreClosed={isStoreClosed}
+        statusBanner={statusBanner}
+        manualClosedKey={manualClosedKey}
+        cartModalOpen={cartModalOpen}
+        setCartModalOpen={setCartModalOpen}
+        CartPanelContent={CartPanelContent}
+        getFoodEmoji={getFoodEmoji}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FFFDF7] text-slate-900">
       {/* ── Swiggy / Zomato Style Live Store Status Alert Banner ── */}
       {isStoreClosed && statusBanner && (
         <div className={clsx('sticky top-0 z-40 shadow-md', statusBanner.bg)}>
-          <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-col items-center justify-center text-center gap-1">
+          <div className="w-full px-4 sm:px-6 lg:px-10 py-2.5 flex flex-col items-center justify-center text-center gap-1">
             <div className="inline-flex items-center justify-center gap-1.5 px-3 py-0.5 rounded-full bg-black/25">
               <AlertTriangle size={13} className="text-white flex-shrink-0" />
               <span className="text-[11px] sm:text-xs font-black tracking-wider uppercase">
@@ -836,7 +865,7 @@ export default function PublicMenuPage() {
         </div>
 
         {/* Hero Foreground Content */}
-        <div className="relative z-10 max-w-6xl mx-auto px-4 pt-6 pb-8 sm:pt-8 sm:pb-10">
+        <div className="relative z-10 w-full px-4 sm:px-6 lg:px-10 pt-6 pb-8 sm:pt-8 sm:pb-10">
           <div className="flex flex-col items-center text-center">
             {/* Animated Promo Tagline */}
             <div
@@ -981,7 +1010,7 @@ export default function PublicMenuPage() {
 
       {/* ── Animated Moving Special Offers Banner (Below Hero, Above Categories & Order) ── */}
       {activeOffers.length > 0 && (
-        <section className="max-w-6xl w-full mx-auto px-4 pt-5">
+        <section className="w-full px-4 sm:px-6 lg:px-10 pt-5">
           <div className="offer-banner-wrap relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-md border border-amber-300/50 py-3">
             {/* Subtle Moving Shimmer Light Sweep */}
             <div
@@ -1030,7 +1059,7 @@ export default function PublicMenuPage() {
       )}
 
       {/* ── Main Content (Web 2-Column with Sticky Cart, Mobile 1-Column) ── */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 flex flex-col lg:flex-row gap-6 items-start">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 py-6 flex flex-col lg:flex-row gap-6 items-start">
         <div className="flex-1 w-full min-w-0">
           {!showingDishes ? (
             /* ── STEP 1: Colorful Categories Grid ── */
@@ -1055,7 +1084,7 @@ export default function PublicMenuPage() {
                   No menu items available right now.
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
                   {categories.map((cat, idx) => {
                     const tint = CATEGORY_CARD_TINTS[idx % CATEGORY_CARD_TINTS.length];
                     return (
@@ -1168,7 +1197,7 @@ export default function PublicMenuPage() {
                   No matching dishes found.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                   {visibleDishes.map((dish) => {
                     const qty = getQty(dish.id);
                     return (
@@ -1266,7 +1295,7 @@ export default function PublicMenuPage() {
 
       {/* ── Vibrant Footer with Delivery Partners & Store Info ── */}
       <footer className="mt-10 bg-gradient-to-br from-[#0f2e22] via-[#134e4a] to-[#0f172a] text-white pb-24 lg:pb-8">
-        <div className="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
+        <div className="w-full px-4 sm:px-6 lg:px-10 py-8 grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
           {/* Brand Column (Centered on Mobile, Left on Desktop) */}
           <div className="flex flex-col md:flex-row items-center md:items-start text-center md:text-left gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-md">
@@ -1429,7 +1458,7 @@ export default function PublicMenuPage() {
         </div>
 
         <div className="border-t border-white/10">
-          <div className="max-w-6xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row items-center justify-between text-center sm:text-left gap-1.5 text-[11px] text-emerald-100/70">
+          <div className="w-full px-4 sm:px-6 lg:px-10 py-3.5 flex flex-col sm:flex-row items-center justify-between text-center sm:text-left gap-1.5 text-[11px] text-emerald-100/70">
             <span>© {new Date().getFullYear()} {store.name}. All rights reserved.</span>
             <span>Freshly prepared · Order directly on WhatsApp</span>
           </div>

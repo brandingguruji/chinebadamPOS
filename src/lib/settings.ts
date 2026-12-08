@@ -1,6 +1,7 @@
 export const SETTINGS_KEY = 'chinebadam_pos_settings';
 
 export type StoreType = 'small' | 'medium' | 'big';
+export type MenuTheme = 'theme1' | 'theme2';
 export interface StoreOffer {
   id: string;
   title: string;
@@ -47,6 +48,7 @@ export interface StoreSettings {
   taxRate: number;
   currency: string;
   storeType: StoreType;
+  menuTheme: MenuTheme;
   offers: StoreOffer[];
 }
 
@@ -80,6 +82,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   taxRate: 5,
   currency: 'INR (₹)',
   storeType: 'big',
+  menuTheme: 'theme1',
   offers: [],
 };
 
@@ -93,6 +96,7 @@ function normalizeSettings(raw: Partial<StoreSettings> | null | undefined): Stor
     ...DEFAULT_SETTINGS,
     ...raw,
     storeType: validType,
+    menuTheme: raw.menuTheme === 'theme2' ? 'theme2' : 'theme1',
     storeStatus:
       raw.storeStatus === 'open' ||
       raw.storeStatus === 'closed_today' ||

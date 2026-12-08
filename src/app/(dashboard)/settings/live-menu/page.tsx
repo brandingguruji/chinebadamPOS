@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useToast } from '@/components/ToastProvider';
-import { resolvePublicMenuUrl, type StoreStatus } from '@/lib/settings';
+import { resolvePublicMenuUrl, type StoreStatus, type MenuTheme } from '@/lib/settings';
 import { formatTime12Hour } from '@/lib/schedule';
 import { useStoreSettings } from '@/lib/useStoreSettings';
 
@@ -24,6 +24,7 @@ export default function LiveMenuSettingsPage() {
   const [closeTime, setCloseTime] = useState(settings.closeTime);
   const [whatsappLink, setWhatsappLink] = useState(settings.whatsappLink);
   const [publicUrl, setPublicUrl] = useState(settings.publicUrl);
+  const [menuTheme, setMenuTheme] = useState<MenuTheme>(settings.menuTheme || 'theme1');
 
   const toast = useToast();
 
@@ -35,6 +36,7 @@ export default function LiveMenuSettingsPage() {
     setCloseTime(settings.closeTime || '22:00');
     setWhatsappLink(settings.whatsappLink || '');
     setPublicUrl(settings.publicUrl || 'https://chinebadam-pos.vercel.app');
+    setMenuTheme(settings.menuTheme === 'theme2' ? 'theme2' : 'theme1');
   }, [settings]);
 
   async function handleSubmit(e: FormEvent) {
@@ -48,6 +50,7 @@ export default function LiveMenuSettingsPage() {
         closeTime,
         whatsappLink: whatsappLink.trim(),
         publicUrl: publicUrl.trim(),
+        menuTheme,
       });
       toast.success('Live status & public menu settings saved');
     } catch (err) {
@@ -89,6 +92,62 @@ export default function LiveMenuSettingsPage() {
             Live status &amp; menu settings saved.
           </div>
         )}
+
+        {/* Public Menu Theme Selector */}
+        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-800">
+              Public Menu Theme (Frontend Design)
+            </label>
+            <span className="text-[11px] font-semibold text-teal-700">
+              {menuTheme === 'theme2' ? 'Theme 2 Active' : 'Theme 1 Active'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setMenuTheme('theme1')}
+              className={clsx(
+                'text-left p-3.5 rounded-xl border-2 transition flex items-start gap-3',
+                menuTheme === 'theme1'
+                  ? 'border-[#0D9488] bg-[#E6F4F1]/60 shadow-xs'
+                  : 'border-slate-200 bg-white hover:border-slate-300'
+              )}
+            >
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#14532d] to-[#0f766e] flex-shrink-0 flex items-center justify-center text-white text-xs font-black">
+                T1
+              </div>
+              <div>
+                <div className="text-xs font-bold text-slate-900">Theme 1 — Green Sunburst</div>
+                <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                  Classic full-width category cards with animated hero &amp; sticky cart.
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMenuTheme('theme2')}
+              className={clsx(
+                'text-left p-3.5 rounded-xl border-2 transition flex items-start gap-3',
+                menuTheme === 'theme2'
+                  ? 'border-[#991B1B] bg-rose-50/70 shadow-xs'
+                  : 'border-slate-200 bg-white hover:border-slate-300'
+              )}
+            >
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#6B0F1A] to-[#3A050C] border border-amber-300/60 flex-shrink-0 flex items-center justify-center text-amber-300 text-xs font-black">
+                T2
+              </div>
+              <div>
+                <div className="text-xs font-bold text-slate-900">Theme 2 — Crimson Turntable</div>
+                <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                  Luxury deep-red background with rotating Lazy Susan platter &amp; zoom view.
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
 
         {/* Live Store Availability Status */}
         <div

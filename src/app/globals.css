@@ -190,3 +190,146 @@ body {
 .animate-offer-shimmer {
   animation: offerShimmer 3.8s ease-in-out infinite;
 }
+
+/* ── Theme 2: Crimson Turntable Page Load & Round Plate Animations ── */
+@keyframes t2FadeSlideDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes t2FadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes t2PlatterEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) rotate(-32deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes t2BowlPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes t2TurntableSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes t2TurntableCounter {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes t2SlideInLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes t2DishZoomSpin {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) rotate(-28deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes t2ArcSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate(40px, -50%) scale(0.88);
+  }
+  100% {
+    opacity: 0.95;
+    transform: translate(0, -50%) scale(1);
+  }
+}
+
+.t2-nav-enter {
+  animation: t2FadeSlideDown 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.t2-fade-up {
+  animation: t2FadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.t2-platter-enter {
+  animation: t2PlatterEnter 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.t2-bowl-pop {
+  animation: t2BowlPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.t2-turntable-spin {
+  animation: t2TurntableSpin 48s linear infinite;
+}
+
+.t2-turntable-counter {
+  animation: t2TurntableCounter 48s linear infinite;
+}
+
+.t2-turntable-wrap:hover .t2-turntable-spin,
+.t2-turntable-wrap:hover .t2-turntable-counter,
+.t2-turntable-paused .t2-turntable-spin,
+.t2-turntable-paused .t2-turntable-counter {
+  animation-play-state: paused;
+}
+
+.t2-slide-left {
+  animation: t2SlideInLeft 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.t2-dish-zoom {
+  animation: t2DishZoomSpin 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.t2-arc-enter {
+  animation: t2ArcSlideIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

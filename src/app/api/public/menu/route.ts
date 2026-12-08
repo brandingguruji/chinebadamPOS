@@ -74,6 +74,7 @@ export async function GET() {
       availableOnPluxee: Boolean(settingsDoc?.availableOnPluxee),
       taxRate: settingsDoc?.taxRate !== undefined ? Number(settingsDoc.taxRate) : DEFAULT_SETTINGS.taxRate,
       currency: settingsDoc?.currency ?? DEFAULT_SETTINGS.currency,
+      menuTheme: settingsDoc?.menuTheme === 'theme2' ? 'theme2' : 'theme1',
       offers: Array.isArray(settingsDoc?.offers)
         ? settingsDoc.offers.filter((o: { active?: boolean; title?: string }) => o?.active !== false && o?.title)
         : [],
