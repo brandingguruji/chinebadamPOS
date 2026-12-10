@@ -27,9 +27,37 @@ import {
 const EVENT_TYPES = ['Birthday', 'Marriage', 'Anniversary', 'Office Party', 'Family Gathering', 'Other'];
 const PAGE_SIZE = 8;
 
-function getTodayStr() {
-  const d = new Date();
+type DatePreset = 'all' | 'today' | 'week' | 'month' | 'year' | 'custom';
+
+function formatYMD(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function getTodayStr() {
+  return formatYMD(new Date());
+}
+
+function getDateRange(preset: DatePreset, customFrom: string, customTo: string): { from: string; to: string } | null {
+  const now = new Date();
+  const today = formatYMD(now);
+  if (preset === 'all') return null;
+  if (preset === 'today') return { from: today, to: today };
+  if (preset === 'week') {
+    const start = new Date(now);
+    start.setDate(now.getDate() - 6);
+    return { from: formatYMD(start), to: today };
+  }
+  if (preset === 'month') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return { from: formatYMD(start), to: formatYMD(end) };
+  }
+  if (preset === 'year') {
+    return { from: `${now.getFullYear()}-01-01`, to: `${now.getFullYear()}-12-31` };
+  }
+  const f = customFrom || today;
+  const t = customTo || f;
+  return f <= t ? { from: f, to: t } : { from: t, to: f };
 }
 
 function formatDate(d?: string) {
@@ -51,6 +79,9 @@ export default function BulkOrdersPage() {
   const [loading, setLoading] = useState(!bulkOrdersLoaded);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | BulkOrderStatus>('All');
+  const [datePreset, setDatePreset] = useState<DatePreset>('all');
+  const [customFrom, setCustomFrom] = useState<string>(getTodayStr());
+  const [customTo, setCustomTo] = useState<string>(getTodayStr());
   const [page, setPage] = useState(1);
 
   const [showModal, setShowModal] = useState(false);
@@ -92,7 +123,18 @@ export default function BulkOrdersPage() {
     loadOrders();
   }, [loadOrders]);
 
-  const filtered = orders.filter((o) => {
+  const activeRange = getDateRange(datePreset, customFrom, customTo);
+
+  const dateFiltered = orders.filter((o) => {
+    if (!activeRange) return true;
+    const dDate = (o.deliveryDate || '').slice(0, 10);
+    const oDate = (o.orderDate || '').slice(0, 10);
+    const matchDelivery = Boolean(dDate && dDate >= activeRange.from && dDate <= activeRange.to);
+    const matchOrder = Boolean(oDate && oDate >= activeRange.from && oDate <= activeRange.to);
+    return matchDelivery || matchOrder;
+  });
+
+  const filtered = dateFiltered.filter((o) => {
     const matchStatus = statusFilter === 'All' || o.status === statusFilter;
     const q = search.toLowerCase();
     const matchSearch =
@@ -106,13 +148,13 @@ export default function BulkOrdersPage() {
 
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const totalBookingValue = orders
+  const totalBookingValue = dateFiltered
     .filter((o) => o.status !== 'Cancelled')
     .reduce((s, o) => s + Number(o.totalPrice || 0), 0);
-  const totalAdvance = orders
+  const totalAdvance = dateFiltered
     .filter((o) => o.status !== 'Cancelled')
     .reduce((s, o) => s + Number(o.advancePaid || 0), 0);
-  const totalBalance = orders
+  const totalBalance = dateFiltered
     .filter((o) => o.status !== 'Cancelled')
     .reduce((s, o) => s + Number(o.balanceDue || 0), 0);
 
@@ -283,7 +325,7 @@ export default function BulkOrdersPage() {
 
   return (
     <div className="p-4 sm:p-6 max-w-6xl space-y-5">
-      {/* Header */}
+      {/* Header + Date Filter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#0D9488] flex items-center justify-center">
@@ -296,19 +338,84 @@ export default function BulkOrdersPage() {
             </p>
           </div>
         </div>
-        <button
-          onClick={openAdd}
-          className="flex items-center gap-2 bg-[#0D9488] hover:bg-[#0F766E] text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm"
-        >
-          <Plus size={16} />
-          New Bulk Order
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([
+              { id: 'today', label: 'Day' },
+              { id: 'week', label: 'Week' },
+              { id: 'month', label: 'Month' },
+              { id: 'year', label: 'Year' },
+              { id: 'all', label: 'All' },
+              { id: 'custom', label: 'Custom' },
+            ] as { id: DatePreset; label: string }[]).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setDatePreset(p.id);
+                  setPage(1);
+                }}
+                className={clsx(
+                  'px-3 py-1.5 rounded-xl text-xs font-semibold border transition inline-flex items-center gap-1',
+                  datePreset === p.id
+                    ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                )}
+              >
+                {p.id === 'custom' && <Calendar size={12} />}
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={openAdd}
+            className="flex items-center gap-2 bg-[#0D9488] hover:bg-[#0F766E] text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm"
+          >
+            <Plus size={16} />
+            New Bulk Order
+          </button>
+        </div>
       </div>
+
+      {/* Custom Date Range Picker */}
+      {datePreset === 'custom' && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center gap-2 bg-white border border-teal-200 rounded-xl px-3 py-1.5 shadow-xs">
+            <Calendar size={13} className="text-teal-600" />
+            <input
+              type="date"
+              aria-label="From date"
+              value={customFrom}
+              onChange={(e) => {
+                const val = e.target.value || getTodayStr();
+                setCustomFrom(val);
+                if (customTo && val > customTo) setCustomTo(val);
+                setPage(1);
+              }}
+              className="text-xs text-slate-700 focus:outline-none"
+            />
+            <span className="text-[11px] font-semibold text-slate-400">to</span>
+            <input
+              type="date"
+              aria-label="To date"
+              value={customTo}
+              min={customFrom}
+              onChange={(e) => {
+                setCustomTo(e.target.value || customFrom);
+                setPage(1);
+              }}
+              className="text-xs text-slate-700 focus:outline-none"
+            />
+          </div>
+        </div>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-          <div className="text-2xl font-bold text-slate-800">{orders.length}</div>
+          <div className="text-2xl font-bold text-slate-800">{dateFiltered.length}</div>
           <div className="text-xs text-slate-500 mt-0.5">Total Bookings</div>
         </div>
         <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">

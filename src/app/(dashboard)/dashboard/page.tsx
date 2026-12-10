@@ -223,6 +223,18 @@ export default function DashboardPage() {
   const bulkAdvance = activeBulkOrders.reduce((s, o) => s + Number(o.advancePaid || 0), 0);
   const bulkBalance = activeBulkOrders.reduce((s, o) => s + Number(o.balanceDue || 0), 0);
 
+  // Bulk / Custom orders matching the Dashboard's selectedDate filter
+  const dateBulkOrders = activeBulkOrders.filter((o) => {
+    if (selectedDate === 'all') return true;
+    const oDate = (o.orderDate || '').slice(0, 10);
+    const dDate = (o.deliveryDate || '').slice(0, 10);
+    return oDate === selectedDate || dDate === selectedDate;
+  });
+  const dateBulkCount = dateBulkOrders.length;
+  const dateBulkRevenue = dateBulkOrders.reduce((s, o) => s + Number(o.totalPrice || 0), 0);
+  const posRevenue = Number(stats?.totalRevenue ?? 0);
+  const combinedRevenue = posRevenue + dateBulkRevenue;
+
   const today = getTodayStr();
   const yesterday = getYesterdayStr();
   const dateLabel =
@@ -427,19 +439,31 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* KPI Cards */}
-          <div className={clsx('grid grid-cols-1 sm:grid-cols-2 gap-5', storeType === 'small' ? 'lg:grid-cols-2' : 'lg:grid-cols-4')}>
+          {/* KPI Cards (Split: POS Orders & Bulk / Custom Orders) */}
+          <div
+            className={clsx(
+              'grid grid-cols-1 sm:grid-cols-2 gap-5',
+              storeType === 'small' ? 'lg:grid-cols-3' : 'lg:grid-cols-5'
+            )}
+          >
             <StatCard
-              title="Total Orders"
+              title="POS Orders"
               value={stats?.totalOrders ?? 0}
-              subtitle={dateLabel}
+              subtitle={`₹${posRevenue.toFixed(2)} · ${dateLabel}`}
               icon={ShoppingBag}
               color="bg-teal-600"
             />
             <StatCard
+              title="Bulk / Custom Orders"
+              value={dateBulkCount}
+              subtitle={`₹${dateBulkRevenue.toFixed(2)} · ${dateLabel}`}
+              icon={PartyPopper}
+              color="bg-amber-500"
+            />
+            <StatCard
               title="Total Revenue"
-              value={`₹${(stats?.totalRevenue ?? 0).toFixed(2)}`}
-              subtitle={`Completed orders (${dateLabel})`}
+              value={`₹${combinedRevenue.toFixed(2)}`}
+              subtitle={`POS ₹${posRevenue.toFixed(0)} + Bulk ₹${dateBulkRevenue.toFixed(0)}`}
               icon={IndianRupee}
               color="bg-emerald-500"
             />
