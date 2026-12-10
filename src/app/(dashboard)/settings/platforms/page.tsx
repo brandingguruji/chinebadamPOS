@@ -2,6 +2,7 @@
 
 import { useEffect, useState, FormEvent } from 'react';
 import { Sparkles, Star, CheckCircle2 } from 'lucide-react';
+import { PlatformBadges } from '@/components/PlatformBadges';
 import { useToast } from '@/components/ToastProvider';
 import { useStoreSettings } from '@/lib/useStoreSettings';
 
@@ -63,7 +64,7 @@ export default function PlatformsSettingsPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-800">Platforms &amp; Google Reviews</h1>
           <p className="text-xs sm:text-sm text-slate-500">
-            Configure Zomato, Swiggy, Ownlly, Sodexo / Pluxee badges and your Google rating widget.
+            Configure Zomato, Swiggy, Ownly, and Pluxee / Sodexo brand badges and your Google rating widget.
           </p>
         </div>
       </div>
@@ -132,7 +133,7 @@ export default function PlatformsSettingsPage() {
             )}
           </div>
 
-          {/* Ownlly */}
+          {/* Ownly */}
           <div className="space-y-1.5">
             <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
               <input
@@ -141,14 +142,14 @@ export default function PlatformsSettingsPage() {
                 onChange={(e) => setAvailableOnOwnlly(e.target.checked)}
                 className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
               />
-              Available on Ownlly
+              Available on Ownly
             </label>
             {availableOnOwnlly && (
               <input
                 type="url"
                 value={ownllyLink}
                 onChange={(e) => setOwnllyLink(e.target.value)}
-                placeholder="https://ownlly.com/... (optional)"
+                placeholder="https://www.ownly.in/... (optional)"
                 className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
               />
             )}
@@ -163,9 +164,24 @@ export default function PlatformsSettingsPage() {
                 onChange={(e) => setAvailableOnPluxee(e.target.checked)}
                 className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
               />
-              Sodexo / Pluxee Available (Meal Card Accepted)
+              Pluxee / Sodexo Available (Meal Card Accepted)
             </label>
           </div>
+
+          {(availableOnZomato || availableOnSwiggy || availableOnOwnlly || availableOnPluxee) && (
+            <div className="pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold text-slate-500">Live Brand Badges:</span>
+              <PlatformBadges
+                size="sm"
+                store={{
+                  availableOnZomato,
+                  availableOnSwiggy,
+                  availableOnOwnlly,
+                  availableOnPluxee,
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {/* Google Review Link, Rating & Count */}

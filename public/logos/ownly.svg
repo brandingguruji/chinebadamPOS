@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 32" fill="none">
+  <text
+    x="54"
+    y="24"
+    text-anchor="middle"
+    fill="#FFFFFF"
+    font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+    font-weight="900"
+    font-size="25"
+    letter-spacing="-0.8"
+  >ownly</text>
+  <circle cx="103" cy="21" r="3.6" fill="#FFE33E" />
+</svg>

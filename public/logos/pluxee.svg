@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 32" fill="none">
+  <text
+    x="8"
+    y="23"
+    fill="#FFFFFF"
+    font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+    font-weight="800"
+    font-size="22"
+    letter-spacing="-0.6"
+  >plu<tspan fill="#00EB5E" font-weight="900">x</tspan>ee</text>
+  <line x1="88" y1="7" x2="88" y2="25" stroke="#00EB5E" stroke-opacity="0.45" stroke-width="1.2" />
+  <text
+    x="95"
+    y="20"
+    fill="#00EB5E"
+    font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+    font-weight="700"
+    font-size="12"
+    letter-spacing="0.2"
+  >Sodexo</text>
+</svg>

@@ -29,6 +29,13 @@ export interface ThemePalette {
   t2AccentText: string;
   t2OfferBg: string;
   t2RingColor: string;
+  // Editorial Footer Blend tokens (matches bottom of t2PageBg & t1FooterBg seamlessly)
+  footerBaseHex: string;
+  footerDeepHex: string;
+  footerMidRgba: string;
+  footerLightRgba: string;
+  footerMobileTopRgba: string;
+  footerMobileMidRgba: string;
 }
 
 export const MENU_COLOR_SCHEMES: ThemePalette[] = [
@@ -48,11 +55,17 @@ export const MENU_COLOR_SCHEMES: ThemePalette[] = [
     t2NavBg: 'rgba(15, 76, 58, 0.92)',
     t2CardBg: 'rgba(8, 43, 33, 0.92)',
     t2CardActiveBg: 'rgba(15, 76, 58, 0.92)',
-    t2FooterBg: '#0f4c3a',
+    t2FooterBg: '#061c16',
     t2Accent: '#fbbf24',
     t2AccentText: '#06281e',
     t2OfferBg: 'linear-gradient(90deg, #0f5132 0%, #b45309 50%, #0f5132 100%)',
     t2RingColor: '#0f766e',
+    footerBaseHex: '#061c16',
+    footerDeepHex: '#04120e',
+    footerMidRgba: 'rgba(6, 28, 22, 0.74)',
+    footerLightRgba: 'rgba(6, 28, 22, 0.14)',
+    footerMobileTopRgba: 'rgba(6, 28, 22, 0.93)',
+    footerMobileMidRgba: 'rgba(6, 28, 22, 0.82)',
   },
   {
     id: 'crimson',
@@ -70,11 +83,17 @@ export const MENU_COLOR_SCHEMES: ThemePalette[] = [
     t2NavBg: 'rgba(122, 17, 32, 0.92)',
     t2CardBg: 'rgba(61, 6, 14, 0.92)',
     t2CardActiveBg: 'rgba(122, 17, 32, 0.92)',
-    t2FooterBg: '#7A1120',
+    t2FooterBg: '#2C040A',
     t2Accent: '#fbbf24',
     t2AccentText: '#3A050C',
     t2OfferBg: 'linear-gradient(90deg, #991B1B 0%, #B45309 50%, #991B1B 100%)',
     t2RingColor: '#b91c1c',
+    footerBaseHex: '#2C040A',
+    footerDeepHex: '#1b0206',
+    footerMidRgba: 'rgba(44, 4, 10, 0.74)',
+    footerLightRgba: 'rgba(44, 4, 10, 0.14)',
+    footerMobileTopRgba: 'rgba(44, 4, 10, 0.93)',
+    footerMobileMidRgba: 'rgba(44, 4, 10, 0.82)',
   },
   {
     id: 'royal',
@@ -92,11 +111,17 @@ export const MENU_COLOR_SCHEMES: ThemePalette[] = [
     t2NavBg: 'rgba(30, 58, 138, 0.92)',
     t2CardBg: 'rgba(15, 23, 42, 0.92)',
     t2CardActiveBg: 'rgba(30, 58, 138, 0.92)',
-    t2FooterBg: '#1e3a8a',
+    t2FooterBg: '#090d16',
     t2Accent: '#fbbf24',
     t2AccentText: '#0f172a',
     t2OfferBg: 'linear-gradient(90deg, #1e3a8a 0%, #b45309 50%, #1e3a8a 100%)',
     t2RingColor: '#2563eb',
+    footerBaseHex: '#090d16',
+    footerDeepHex: '#05080e',
+    footerMidRgba: 'rgba(9, 13, 22, 0.74)',
+    footerLightRgba: 'rgba(9, 13, 22, 0.14)',
+    footerMobileTopRgba: 'rgba(9, 13, 22, 0.93)',
+    footerMobileMidRgba: 'rgba(9, 13, 22, 0.82)',
   },
   {
     id: 'terracotta',
@@ -114,11 +139,17 @@ export const MENU_COLOR_SCHEMES: ThemePalette[] = [
     t2NavBg: 'rgba(154, 52, 18, 0.92)',
     t2CardBg: 'rgba(67, 20, 7, 0.92)',
     t2CardActiveBg: 'rgba(154, 52, 18, 0.92)',
-    t2FooterBg: '#9a3412',
+    t2FooterBg: '#331005',
     t2Accent: '#facc15',
     t2AccentText: '#431407',
     t2OfferBg: 'linear-gradient(90deg, #9a3412 0%, #ca8a04 50%, #9a3412 100%)',
     t2RingColor: '#ea580c',
+    footerBaseHex: '#331005',
+    footerDeepHex: '#200903',
+    footerMidRgba: 'rgba(51, 16, 5, 0.74)',
+    footerLightRgba: 'rgba(51, 16, 5, 0.14)',
+    footerMobileTopRgba: 'rgba(51, 16, 5, 0.93)',
+    footerMobileMidRgba: 'rgba(51, 16, 5, 0.82)',
   },
   {
     id: 'espresso',
@@ -136,11 +167,17 @@ export const MENU_COLOR_SCHEMES: ThemePalette[] = [
     t2NavBg: 'rgba(78, 52, 46, 0.92)',
     t2CardBg: 'rgba(38, 22, 16, 0.92)',
     t2CardActiveBg: 'rgba(78, 52, 46, 0.92)',
-    t2FooterBg: '#4e342e',
+    t2FooterBg: '#1a0e09',
     t2Accent: '#f59e0b',
     t2AccentText: '#2b1810',
     t2OfferBg: 'linear-gradient(90deg, #5d4037 0%, #b45309 50%, #5d4037 100%)',
     t2RingColor: '#8d6e63',
+    footerBaseHex: '#1a0e09',
+    footerDeepHex: '#100805',
+    footerMidRgba: 'rgba(26, 14, 9, 0.74)',
+    footerLightRgba: 'rgba(26, 14, 9, 0.14)',
+    footerMobileTopRgba: 'rgba(26, 14, 9, 0.93)',
+    footerMobileMidRgba: 'rgba(26, 14, 9, 0.82)',
   },
   {
     id: 'plum',
@@ -158,11 +195,17 @@ export const MENU_COLOR_SCHEMES: ThemePalette[] = [
     t2NavBg: 'rgba(88, 28, 135, 0.92)',
     t2CardBg: 'rgba(46, 16, 101, 0.92)',
     t2CardActiveBg: 'rgba(88, 28, 135, 0.92)',
-    t2FooterBg: '#581c87',
+    t2FooterBg: '#190633',
     t2Accent: '#fbbf24',
     t2AccentText: '#2e1065',
     t2OfferBg: 'linear-gradient(90deg, #6b21a8 0%, #be185d 50%, #6b21a8 100%)',
     t2RingColor: '#9333ea',
+    footerBaseHex: '#190633',
+    footerDeepHex: '#0f0320',
+    footerMidRgba: 'rgba(25, 6, 51, 0.74)',
+    footerLightRgba: 'rgba(25, 6, 51, 0.14)',
+    footerMobileTopRgba: 'rgba(25, 6, 51, 0.93)',
+    footerMobileMidRgba: 'rgba(25, 6, 51, 0.82)',
   },
 ];
 

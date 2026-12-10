@@ -56,6 +56,7 @@ export default function LiveMenuSettingsPage() {
         menuTheme,
         menuColorScheme,
       });
+      try { localStorage.removeItem('chinebadam_public_menu_cache_v1'); } catch {}
       toast.success('Live status & public menu settings saved');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to save settings');

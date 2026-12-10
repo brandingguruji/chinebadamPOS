@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import clsx from 'clsx';
 import { isWithinSchedule, formatTime12Hour } from '@/lib/schedule';
 import { Theme2TurntableMenu } from '@/components/Theme2TurntableMenu';
+import { PlatformBadges } from '@/components/PlatformBadges';
 import { getThemePalette } from '@/lib/themeColors';
 import {
   Search,
@@ -19,7 +20,6 @@ import {
   Trash2,
   Phone,
   Clock,
-  ExternalLink,
   Flame,
   AlertTriangle,
   Star,
@@ -132,16 +132,6 @@ const STORE_STATUS_BANNERS: Record<
   },
 };
 
-function ZomatoLogo() {
-  return (
-    <img
-      src="/logos/zomato.svg"
-      alt="Zomato"
-      className="h-4 w-auto object-contain block"
-    />
-  );
-}
-
 const HERO_TAGLINES = [
   { prefix: 'Oh so', word: 'Juicy!', color: 'text-amber-300' },
   { prefix: 'Oh so', word: 'Spicy!', color: 'text-rose-300' },
@@ -212,6 +202,7 @@ export default function PublicMenuPage() {
   const [dishes, setDishes] = useState<PublicDish[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [bootPalette, setBootPalette] = useState(() => getThemePalette('plum', 'theme2'));
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -273,14 +264,31 @@ export default function PublicMenuPage() {
           headers: { 'Content-Type': 'application/json' },
           keepalive: true,
           body: JSON.stringify({ type: 'visit', visitorId: vid, date: todayKey, path: '/' }),
-        }).catch(() => { });
+        }).catch(() => {});
       }
-    } catch { }
+    } catch {}
   }, []);
 
   useEffect(() => {
     const MENU_CACHE_KEY = 'chinebadam_public_menu_cache_v1';
     let hasCached = false;
+
+    // 0. Sync loading screen palette immediately from saved settings or menu cache
+    try {
+      const settingsRaw = localStorage.getItem('chinebadam_pos_settings');
+      const cachedRawForTheme = localStorage.getItem(MENU_CACHE_KEY);
+      const parsedSettings = settingsRaw ? JSON.parse(settingsRaw) : null;
+      const parsedCache = cachedRawForTheme ? JSON.parse(cachedRawForTheme) : null;
+      const savedTheme =
+        parsedSettings?.menuTheme === 'theme1' || parsedSettings?.menuTheme === 'theme2'
+          ? parsedSettings.menuTheme
+          : parsedCache?.store?.menuTheme === 'theme1' || parsedCache?.store?.menuTheme === 'theme2'
+          ? parsedCache.store.menuTheme
+          : 'theme2';
+      const savedScheme =
+        parsedSettings?.menuColorScheme || parsedCache?.store?.menuColorScheme || 'plum';
+      setBootPalette(getThemePalette(savedScheme, savedTheme));
+    } catch {}
 
     // 1. Instant paint from localStorage cache (0ms load on repeat visits)
     try {
@@ -291,11 +299,17 @@ export default function PublicMenuPage() {
           setStore(cached.store);
           setCategories(cached.categories || []);
           setDishes(cached.dishes || []);
+          setBootPalette(
+            getThemePalette(
+              cached.store.menuColorScheme,
+              cached.store.menuTheme === 'theme2' ? 'theme2' : 'theme1'
+            )
+          );
           setLoading(false);
           hasCached = true;
         }
       }
-    } catch { }
+    } catch {}
 
     // 2. Background refresh from CDN/DB to keep prices, status & offers fresh
     fetch('/api/public/menu')
@@ -317,7 +331,7 @@ export default function PublicMenuPage() {
               cachedAt: Date.now(),
             })
           );
-        } catch { }
+        } catch {}
       })
       .catch((err) => {
         if (!hasCached) {
@@ -500,7 +514,7 @@ export default function PublicMenuPage() {
           unitPrice: Number(c.dish.price || 0),
         })),
       }),
-    }).catch(() => { });
+    }).catch(() => {});
 
     const url = buildWhatsAppUrl(store.whatsappLink, store.phone, lines.join('\n'));
     if (!url) {
@@ -512,10 +526,18 @@ export default function PublicMenuPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-900 via-teal-800 to-green-900 flex flex-col items-center justify-center p-6 gap-3 text-white">
-        <div className="text-4xl animate-bounce">🍔</div>
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-300" />
-        <p className="text-xs font-semibold tracking-wide text-emerald-100">Preparing delicious menu...</p>
+      <div
+        className="min-h-screen flex flex-col items-center justify-center p-6 gap-3 text-white transition-colors"
+        style={{ background: bootPalette.t2PageBg }}
+      >
+        <div className="text-4xl animate-bounce">🥟</div>
+        <div
+          className="animate-spin rounded-full h-8 w-8 border-2 border-white/25"
+          style={{ borderTopColor: bootPalette.t2Accent }}
+        />
+        <p className="text-xs font-semibold tracking-wide text-amber-100/90">
+          Preparing delicious menu...
+        </p>
       </div>
     );
   }
@@ -545,7 +567,7 @@ export default function PublicMenuPage() {
   const statusBanner = manualClosedKey
     ? STORE_STATUS_BANNERS[manualClosedKey] || STORE_STATUS_BANNERS.temp_closed
     : isAutoClosed
-      ? {
+    ? {
         title: 'Store is Closed Now',
         subtitle: `We are closed for now. Ordering will automatically reopen at ${formatTime12Hour(
           store.openTime || '11:00'
@@ -553,7 +575,7 @@ export default function PublicMenuPage() {
         bg: 'bg-rose-600 text-white',
         badge: 'CLOSED NOW',
       }
-      : null;
+    : null;
   const isStoreClosed = Boolean(statusBanner);
   const activeOffers = (store.offers || []).filter((o) => o && o.active !== false && o.title);
   const couponOffers = activeOffers.filter((o) => Boolean(o.code?.trim()));
@@ -923,64 +945,10 @@ export default function PublicMenuPage() {
               )}
             </div>
 
-            {/* Also Available On Pills (Zomato / Swiggy / Ownlly) */}
+            {/* Brand Platform Pills (Zomato / Swiggy / Ownly / Pluxee) */}
             {hasDeliveryPlatforms && (
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-2 mt-3.5">
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {store.availableOnZomato &&
-                    (store.zomatoLink ? (
-                      <a
-                        href={store.zomatoLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#E23744] hover:bg-[#c82b37] text-white text-xs font-extrabold shadow-sm transition"
-                      >
-                        <ZomatoLogo />
-                        <ExternalLink size={11} />
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#E23744] text-white text-xs font-extrabold shadow-sm">
-                        <ZomatoLogo />
-                      </span>
-                    ))}
-                  {store.availableOnSwiggy &&
-                    (store.swiggyLink ? (
-                      <a
-                        href={store.swiggyLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FC8019] hover:bg-[#e56d0b] text-white text-xs font-extrabold shadow-sm transition"
-                      >
-                        Swiggy
-                        <ExternalLink size={11} />
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#FC8019] text-white text-xs font-extrabold shadow-sm">
-                        Swiggy
-                      </span>
-                    ))}
-                  {store.availableOnOwnlly &&
-                    (store.ownllyLink ? (
-                      <a
-                        href={store.ownllyLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition"
-                      >
-                        Ownlly
-                        <ExternalLink size={11} />
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold shadow-sm">
-                        Ownlly
-                      </span>
-                    ))}
-                  {store.availableOnPluxee && (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#221C35] border border-[#00EB5E]/60 text-[#00EB5E] text-xs font-extrabold shadow-sm">
-                      Pluxee / Sodexo
-                    </span>
-                  )}
-                </div>
+              <div className="mt-3.5">
+                <PlatformBadges store={store} />
               </div>
             )}
 
@@ -1184,8 +1152,8 @@ export default function PublicMenuPage() {
                     {isSearching
                       ? `Search results for "${search.trim()}"`
                       : selectedCategory === 'All'
-                        ? 'Full Menu'
-                        : selectedCategory}
+                      ? 'Full Menu'
+                      : selectedCategory}
                   </h2>
                   <p className="text-xs text-slate-500">
                     {visibleDishes.length} {visibleDishes.length === 1 ? 'dish' : 'dishes'} available
@@ -1294,103 +1262,141 @@ export default function PublicMenuPage() {
         </aside>
       </main>
 
-      {/* ── Vibrant Footer with Delivery Partners & Store Info ── */}
-      <footer className="mt-10 text-white pb-24 lg:pb-8" style={{ background: palette.t1FooterBg }}>
-        <div className="w-full px-4 sm:px-6 lg:px-10 py-8 grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
-          {/* Brand Column (Centered on Mobile, Left on Desktop) */}
-          <div className="flex flex-col md:flex-row items-center md:items-start text-center md:text-left gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-md">
-              {store.logo ? (
-                <img src={store.logo} alt={store.name} className="w-full h-full object-contain" />
-              ) : (
-                <UtensilsCrossed size={22} className="text-emerald-700" />
-              )}
-            </div>
-            <div>
-              <div className="text-base font-extrabold text-white">{store.name}</div>
-              {store.address && (
-                <p className="text-xs text-emerald-100/80 mt-1 leading-relaxed">{store.address}</p>
-              )}
-              {store.openingHours && (
-                <div className="inline-flex items-center justify-center md:justify-start gap-1 text-xs font-semibold text-amber-300 mt-1.5">
-                  <Clock size={12} />
-                  {store.openingHours}
-                </div>
-              )}
-            </div>
-          </div>
+      {/* ── Theme-Matched Editorial Footer with Right-Side Food Backdrop ── */}
+      <footer
+        className={clsx(
+          'relative overflow-hidden text-white border-t border-amber-200/15',
+          'mt-10 pb-24 lg:pb-0'
+        )}
+        style={{ backgroundColor: palette.footerBaseHex }}
+      >
+        {/* Right-Aligned Dramatic Food Background Image + Theme-Color Vignette Blend */}
+        <div className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
+          <img
+            src="/uploads/footer-bg.webp"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = 'none';
+            }}
+            className="absolute right-0 top-0 h-full w-full lg:w-[62%] object-cover object-right opacity-45 lg:opacity-85"
+          />
+          <div
+            className="absolute inset-0 hidden lg:block"
+            style={{
+              background: `linear-gradient(90deg, ${palette.footerBaseHex} 0%, ${palette.footerBaseHex} 38%, ${palette.footerMidRgba} 58%, ${palette.footerLightRgba} 100%)`,
+            }}
+          />
+          <div
+            className="absolute inset-0 lg:hidden"
+            style={{
+              background: `linear-gradient(180deg, ${palette.footerMobileTopRgba} 0%, ${palette.footerMobileMidRgba} 58%, ${palette.footerDeepHex} 100%)`,
+            }}
+          />
+          <div
+            className="absolute inset-x-0 top-0 h-10"
+            style={{
+              background: `linear-gradient(180deg, ${palette.footerBaseHex} 0%, transparent 100%)`,
+            }}
+          />
+          <div
+            className="absolute inset-x-0 bottom-0 h-14"
+            style={{
+              background: `linear-gradient(0deg, ${palette.footerDeepHex} 0%, transparent 100%)`,
+            }}
+          />
+        </div>
 
-          {/* Delivery Partners Column (Always Centered on Mobile & Desktop) */}
-          <div className="flex flex-col items-center text-center space-y-2.5">
-            {hasDeliveryPlatforms ? (
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {store.availableOnZomato && (
-                  <a
-                    href={store.zomatoLink || '#'}
-                    target={store.zomatoLink ? '_blank' : undefined}
-                    rel={store.zomatoLink ? 'noopener noreferrer' : undefined}
-                    onClick={(e) => !store.zomatoLink && e.preventDefault()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E23744] hover:bg-[#c82b37] text-white text-xs font-extrabold shadow-sm transition"
-                  >
-                    <ZomatoLogo />
-                    {store.zomatoLink && <ExternalLink size={12} />}
-                  </a>
-                )}
-                {store.availableOnSwiggy && (
-                  <a
-                    href={store.swiggyLink || '#'}
-                    target={store.swiggyLink ? '_blank' : undefined}
-                    rel={store.swiggyLink ? 'noopener noreferrer' : undefined}
-                    onClick={(e) => !store.swiggyLink && e.preventDefault()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FC8019] hover:bg-[#e56d0b] text-white text-xs font-extrabold shadow-sm transition"
-                  >
-                    Swiggy
-                    {store.swiggyLink && <ExternalLink size={12} />}
-                  </a>
-                )}
-                {store.availableOnOwnlly && (
-                  <a
-                    href={store.ownllyLink || '#'}
-                    target={store.ownllyLink ? '_blank' : undefined}
-                    rel={store.ownllyLink ? 'noopener noreferrer' : undefined}
-                    onClick={(e) => !store.ownllyLink && e.preventDefault()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition"
-                  >
-                    Ownlly
-                    {store.ownllyLink && <ExternalLink size={12} />}
-                  </a>
-                )}
-                {store.availableOnPluxee && (
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#221C35] border border-[#00EB5E]/60 text-[#00EB5E] text-xs font-extrabold shadow-sm">
-                    Pluxee / Sodexo
-                  </span>
+        {/* Main Left-Aligned Editorial Content */}
+        <div className="relative z-10 w-full px-4 sm:px-6 lg:px-12 pt-10 pb-8">
+          <div className="max-w-xl">
+            {/* Brand Badge + HOURS OF OPERATION Title */}
+            <div className="flex flex-wrap items-center gap-3.5 pb-4 border-b border-white/10">
+              <div className="w-11 h-11 rounded-full bg-amber-300 p-1 flex items-center justify-center flex-shrink-0 shadow-lg ring-2 ring-amber-300/40">
+                {store.logo ? (
+                  <img
+                    src={store.logo}
+                    alt={store.name}
+                    className="w-full h-full object-contain rounded-full"
+                  />
+                ) : (
+                  <UtensilsCrossed size={20} className="text-slate-900" />
                 )}
               </div>
-            ) : (
-              <p className="text-xs text-emerald-100/70">
-                Direct counter takeaway &amp; WhatsApp ordering available!
-              </p>
-            )}
-          </div>
-
-          {/* Direct Contact & Google Review Column (Centered on Mobile, Right on Desktop) */}
-          <div className="flex flex-col items-center md:items-end text-center md:text-right space-y-3">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
-              Quick Contact &amp; Reviews
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <span className="text-2xl sm:text-3xl font-black tracking-tight uppercase text-white">
+                  {store.name}
+                </span>
+                <span className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-amber-300">
+                  Hours of Operation
+                </span>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center justify-center md:justify-end gap-2">
+
+            {/* Operating Hours Row */}
+            <div className="py-3.5 border-b border-white/10 text-xs sm:text-[13px] tracking-wide text-slate-200 space-y-1">
+              <div className="flex items-center gap-2">
+                <Clock size={13} className="text-amber-300 flex-shrink-0" />
+                <span className="font-bold uppercase text-white">Open:</span>
+                <span>{store.openingHours || 'Daily · 11:00 AM – 10:00 PM'}</span>
+              </div>
+            </div>
+
+            {/* Address + "Map It" Button Row */}
+            {store.address && (
+              <div className="py-3.5 border-b border-white/10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
+                <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed max-w-xs">
+                  {store.address}
+                </p>
+                <a
+                  href={
+                    store.googleReviewLink ||
+                    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      `${store.name} ${store.address}`
+                    )}`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center px-6 py-2.5 border border-white/25 bg-white/[0.04] hover:bg-amber-300 hover:text-slate-950 hover:border-amber-300 text-xs font-bold tracking-wider uppercase text-white transition flex-shrink-0"
+                >
+                  Map It
+                </a>
+              </div>
+            )}
+
+            {/* Service & Payment Note Row */}
+            <div className="py-3.5 border-b border-white/10 flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+              <span className="text-amber-300 font-bold mt-0.5" aria-hidden="true">
+                →
+              </span>
+              <span>
+                Take away &amp; dine-in available. We accept UPI, cards
+                {store.availableOnPluxee ? ', Pluxee / Sodexo' : ''}, and cash.
+              </span>
+            </div>
+
+            {/* Contact & Google Review Row */}
+            <div className="pt-4 flex flex-wrap items-center gap-2.5">
               {store.phone && (
                 <a
                   href={`tel:${store.phone}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition"
                 >
-                  <Phone size={13} />
+                  <Phone size={13} className="text-amber-300" />
                   <span>{store.phone}</span>
                 </a>
               )}
+
               {(store.whatsappLink || store.phone) && (
                 <a
-                  href={buildWhatsAppUrl(store.whatsappLink, store.phone, `Hi ${store.name}, I would like to order!`) || '#'}
+                  href={
+                    buildWhatsAppUrl(
+                      store.whatsappLink,
+                      store.phone,
+                      `Hi ${store.name}, I would like to order!`
+                    ) || '#'
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => {
@@ -1403,62 +1409,53 @@ export default function PublicMenuPage() {
                         headers: { 'Content-Type': 'application/json' },
                         keepalive: true,
                         body: JSON.stringify({ type: 'whatsapp_query', visitorId: vid, path: '/footer-whatsapp' }),
-                      }).catch(() => { });
-                    } catch { }
+                      }).catch(() => {});
+                    } catch {}
                   }}
                   aria-label="Chat on WhatsApp"
-                  title="Chat on WhatsApp"
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-sm transition active:scale-95 flex-shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-extrabold shadow-sm transition"
                 >
-                  <svg
-                    viewBox="0 0 32 32"
-                    className="w-5 h-5 fill-current"
-                    aria-hidden="true"
-                  >
+                  <svg viewBox="0 0 32 32" className="w-4 h-4 fill-current" aria-hidden="true">
                     <path d="M16.002 3.2c-7.058 0-12.8 5.742-12.8 12.8 0 2.255.59 4.456 1.71 6.395L3.2 28.8l6.588-1.728a12.74 12.74 0 0 0 6.214 1.608h.005c7.056 0 12.793-5.742 12.793-12.8 0-3.418-1.331-6.632-3.749-9.051A12.717 12.717 0 0 0 16.002 3.2zm0 23.314h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-3.91 1.026 1.044-3.812-.252-.402a10.558 10.558 0 0 1-1.622-5.616c0-5.862 4.77-10.632 10.637-10.632 2.84 0 5.51 1.107 7.517 3.116a10.562 10.562 0 0 1 3.112 7.517c0 5.863-4.77 10.633-10.63 10.633zm5.832-7.963c-.32-.16-1.89-.933-2.183-1.04-.293-.106-.506-.16-.72.16-.213.32-.826 1.04-1.013 1.253-.187.213-.373.24-.693.08-.32-.16-1.35-.498-2.572-1.588-.951-.848-1.593-1.895-1.78-2.215-.186-.32-.02-.493.14-.652.144-.143.32-.373.48-.56.16-.187.213-.32.32-.533.106-.213.053-.4-.027-.56-.08-.16-.72-1.733-.986-2.373-.26-.624-.524-.54-.72-.55l-.613-.011c-.213 0-.56.08-.853.4-.293.32-1.12 1.093-1.12 2.666 0 1.573 1.146 3.093 1.306 3.306.16.213 2.256 3.445 5.466 4.83.763.33 1.36.526 1.824.674.766.244 1.464.21 2.015.127.615-.092 1.89-.773 2.157-1.52.266-.747.266-1.387.186-1.52-.08-.133-.293-.213-.613-.373z" />
                   </svg>
+                  WhatsApp
+                </a>
+              )}
+
+              {store.googleReviewLink && (
+                <a
+                  href={store.googleReviewLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs font-extrabold shadow-sm transition"
+                >
+                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                  </svg>
+                  <span>{store.googleRating || '4.8'}</span>
+                  <Star size={12} className="fill-[#FABB05] text-[#FABB05]" />
+                  <span className="text-slate-500 font-semibold">
+                    ({store.googleReviewCount || '19'})
+                  </span>
                 </a>
               )}
             </div>
-
-            {store.googleReviewLink && (
-              <a
-                href={store.googleReviewLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex flex-col items-start text-left gap-1 px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 shadow-md border border-white/80 transition active:scale-[0.98] w-fit max-w-full"
-              >
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 leading-tight">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                  </svg>
-                  <span className="truncate">{store.name}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-bold text-slate-700">
-                    {store.googleRating || '4.8'}
-                  </span>
-                  <div className="flex items-center gap-0.5" aria-label="Google Rating">
-                    {[0, 1, 2, 3, 4].map((i) => (
-                      <Star key={i} size={14} className="fill-[#FABB05] text-[#FABB05]" />
-                    ))}
-                  </div>
-                  <span className="text-sm font-medium text-slate-500">
-                    ({store.googleReviewCount || '19'})
-                  </span>
-                </div>
-              </a>
-            )}
           </div>
         </div>
 
-        <div className="border-t border-white/10">
-          <div className="w-full px-4 sm:px-6 lg:px-10 py-3.5 flex flex-col sm:flex-row items-center justify-between text-center sm:text-left gap-1.5 text-[11px] text-emerald-100/70">
-            <span>© {new Date().getFullYear()} {store.name}. All rights reserved.</span>
-            <span>Freshly prepared · Order directly on WhatsApp</span>
+        {/* Centered Bottom Bar with Platform Links & Copyright */}
+        <div className="relative z-10 border-t border-white/10 backdrop-blur-xs" style={{ backgroundColor: palette.footerDeepHex }}>
+          <div className="w-full px-4 sm:px-6 lg:px-10 py-4 flex flex-col items-center justify-center text-center gap-2.5">
+            {hasDeliveryPlatforms && (
+              <PlatformBadges store={store} size="sm" />
+            )}
+
+            <div className="text-[10px] sm:text-[11px] uppercase tracking-[0.16em] text-slate-400">
+              © {new Date().getFullYear()} {store.name} &nbsp;|&nbsp; Freshly Prepared &nbsp;|&nbsp; Order Directly on WhatsApp
+            </div>
           </div>
         </div>
       </footer>
