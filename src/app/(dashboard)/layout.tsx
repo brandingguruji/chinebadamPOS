@@ -87,7 +87,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 }
 
 function DashboardShell({ children }: { children: React.ReactNode }) {
-  const { stocks, ensureStocks, clearCache } = useAdminData();
+  const { stocks, ensureStocks, hydrateBootstrap, clearCache } = useAdminData();
   const router = useRouter();
   const pathname = usePathname();
   const [username, setUsername] = useState('Admin');
@@ -167,25 +167,54 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('pos-settings-updated', syncBrand);
   }, []);
 
-  // Run auth verification ONCE per mount (never re-call /api/auth/me on every sidebar click)
+  // Fast sessionStorage auth paint + single /api/admin/bootstrap call on mount
   useEffect(() => {
-    if (!isAuthenticated()) {
-      setAuthStatus('unauthenticated');
-      return;
-    }
     const token = getToken();
-    if (!token) {
+    if (!token || !isAuthenticated()) {
       setAuthStatus('unauthenticated');
       return;
     }
 
-    const fetchProfile = () => {
-      getMe(token)
-        .then((u) => {
-          setUsername(u.username);
-          setRole(u.role);
+    const authCacheKey = `cb_auth_session_${token.slice(-16)}`;
+    try {
+      const cachedAuth = sessionStorage.getItem(authCacheKey);
+      if (cachedAuth) {
+        const parsed = JSON.parse(cachedAuth);
+        if (parsed?.username) {
+          setUsername(parsed.username);
+          setRole(parsed.role || 'admin');
           setAuthStatus('authenticated');
-          ensureStocks().catch(() => {});
+        }
+      }
+    } catch {}
+
+    const runBootstrap = () => {
+      fetch('/api/admin/bootstrap', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error('Unauthorized');
+          return res.json();
+        })
+        .then((data) => {
+          if (data?.user) {
+            setUsername(data.user.username);
+            setRole(data.user.role || 'admin');
+            try {
+              sessionStorage.setItem(
+                authCacheKey,
+                JSON.stringify({ username: data.user.username, role: data.user.role || 'admin' })
+              );
+            } catch {}
+          }
+          hydrateBootstrap({
+            stocks: data.stocks,
+            dishes: data.dishes,
+            categories: data.categories,
+            tables: data.tables,
+          });
+          setAuthStatus('authenticated');
         })
         .catch(() => {
           removeToken();
@@ -194,16 +223,30 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         });
     };
 
-    fetchProfile();
+    runBootstrap();
 
     const handleStocksUpdated = () => {
       ensureStocks(true).catch(() => {});
     };
+    const handleProfileUpdated = () => {
+      getMe(token)
+        .then((u) => {
+          setUsername(u.username);
+          setRole(u.role);
+          try {
+            sessionStorage.setItem(
+              authCacheKey,
+              JSON.stringify({ username: u.username, role: u.role })
+            );
+          } catch {}
+        })
+        .catch(() => {});
+    };
     window.addEventListener('pos-stocks-updated', handleStocksUpdated);
-    window.addEventListener('pos-profile-updated', fetchProfile);
+    window.addEventListener('pos-profile-updated', handleProfileUpdated);
     return () => {
       window.removeEventListener('pos-stocks-updated', handleStocksUpdated);
-      window.removeEventListener('pos-profile-updated', fetchProfile);
+      window.removeEventListener('pos-profile-updated', handleProfileUpdated);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

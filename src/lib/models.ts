@@ -78,6 +78,9 @@ const OrderSchema = new Schema(
   },
   { timestamps: true, strict: false, collection: 'orders' }
 );
+OrderSchema.index({ createdAt: -1 });
+OrderSchema.index({ date: -1 });
+OrderSchema.index({ status: 1, createdAt: -1 });
 
 // Maps directly to your existing `expenses` collection in chinebadam_pos
 const ExpenseSchema = new Schema(
@@ -138,6 +141,7 @@ const CustomerSchema = new Schema(
   },
   { timestamps: true, strict: false, collection: 'customers' }
 );
+CustomerSchema.index({ phone: 1 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const CustomerModel: Model<any> = mongoose.models.Customer || mongoose.model('Customer', CustomerSchema);
@@ -162,6 +166,8 @@ const BulkOrderSchema = new Schema(
   },
   { timestamps: true, strict: false, collection: 'bulkorders' }
 );
+BulkOrderSchema.index({ deliveryDate: 1 });
+BulkOrderSchema.index({ orderDate: 1 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const BulkOrderModel: Model<any> = mongoose.models.BulkOrder || mongoose.model('BulkOrder', BulkOrderSchema);

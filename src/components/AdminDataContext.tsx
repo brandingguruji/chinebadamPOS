@@ -80,6 +80,12 @@ interface AdminDataContextValue {
     period: 'daily' | 'monthly' | 'yearly',
     force?: boolean
   ) => Promise<MonthlyReport>;
+  hydrateBootstrap: (payload: {
+    stocks?: StockItem[];
+    dishes?: Dish[];
+    categories?: Category[];
+    tables?: Table[];
+  }) => void;
   clearCache: () => void;
 }
 
@@ -521,6 +527,46 @@ export function AdminDataProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const hydrateBootstrap = useCallback(
+    (payload: {
+      stocks?: StockItem[];
+      dishes?: Dish[];
+      categories?: Category[];
+      tables?: Table[];
+    }) => {
+      const now = Date.now();
+      if (Array.isArray(payload.stocks)) {
+        dataRef.current.stocks = payload.stocks;
+        setStocksState(payload.stocks);
+        setStocksLoaded(true);
+        lastFetchedRef.current.stocks = now;
+        writeSessionCache({ stocks: payload.stocks });
+      }
+      if (Array.isArray(payload.dishes)) {
+        dataRef.current.dishes = payload.dishes;
+        setDishesState(payload.dishes);
+        setDishesLoaded(true);
+        lastFetchedRef.current.dishes = now;
+        writeSessionCache({ dishes: payload.dishes });
+      }
+      if (Array.isArray(payload.categories)) {
+        dataRef.current.categories = payload.categories;
+        setCategoriesState(payload.categories);
+        setCategoriesLoaded(true);
+        lastFetchedRef.current.categories = now;
+        writeSessionCache({ categories: payload.categories });
+      }
+      if (Array.isArray(payload.tables)) {
+        dataRef.current.tables = payload.tables;
+        setTablesState(payload.tables);
+        setTablesLoaded(true);
+        lastFetchedRef.current.tables = now;
+        writeSessionCache({ tables: payload.tables });
+      }
+    },
+    []
+  );
+
   const clearCache = useCallback(() => {
     dataRef.current = {
       dishes: [],
@@ -595,6 +641,7 @@ export function AdminDataProvider({ children }: { children: React.ReactNode }) {
         fetchStats,
         getCachedReport,
         fetchReport,
+        hydrateBootstrap,
         clearCache,
       }}
     >
