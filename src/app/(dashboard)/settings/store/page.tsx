@@ -7,6 +7,7 @@ import { useToast } from '@/components/ToastProvider';
 import { getToken } from '@/lib/auth';
 import { uploadStoreLogo, type StoreType } from '@/lib/settings';
 import { useStoreSettings } from '@/lib/useStoreSettings';
+import OrderBridgeQR from '@/components/OrderBridgeQR';
 
 export default function StoreProfileSettingsPage() {
   const { settings, saving, error, setError, saved, savePartial } = useStoreSettings();
@@ -264,6 +265,8 @@ export default function StoreProfileSettingsPage() {
           </button>
         </div>
       </form>
+
+      <OrderBridgeQR />
     </div>
   );
 }
