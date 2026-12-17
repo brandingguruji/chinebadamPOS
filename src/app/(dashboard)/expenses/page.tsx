@@ -137,8 +137,21 @@ export default function ExpensesPage() {
     }
   }
 
-  const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-  const paginatedExpenses = expenses.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const filteredExpenses = expenses.filter((ex) => {
+    if (period === 'all') return true;
+    const rawDate = ex.date || ex.createdAt;
+    if (!rawDate) return false;
+    const d = new Date(rawDate);
+    if (Number.isNaN(d.getTime())) return false;
+    const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (period === 'daily') return ymd === dayVal;
+    if (period === 'monthly') return ymd.slice(0, 7) === monthVal;
+    if (period === 'yearly') return ymd.slice(0, 4) === yearVal;
+    return true;
+  });
+
+  const totalExpenses = filteredExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const paginatedExpenses = filteredExpenses.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   if (loading) {
     return (
@@ -176,7 +189,7 @@ export default function ExpensesPage() {
             <button
               key={p.id}
               type="button"
-              onClick={() => setPeriod(p.id)}
+              onClick={() => { setPeriod(p.id); setPage(1); }}
               className={clsx(
                 'px-3 py-1.5 rounded-lg text-xs font-semibold transition',
                 period === p.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
@@ -194,7 +207,7 @@ export default function ExpensesPage() {
               <input
                 type="date"
                 value={dayVal}
-                onChange={(e) => setDayVal(e.target.value || todayStr())}
+                onChange={(e) => { setDayVal(e.target.value || todayStr()); setPage(1); }}
                 className="pl-7 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl"
               />
             )}
@@ -202,14 +215,14 @@ export default function ExpensesPage() {
               <input
                 type="month"
                 value={monthVal}
-                onChange={(e) => setMonthVal(e.target.value || currentMonthStr())}
+                onChange={(e) => { setMonthVal(e.target.value || currentMonthStr()); setPage(1); }}
                 className="pl-7 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl"
               />
             )}
             {period === 'yearly' && (
               <select
                 value={yearVal}
-                onChange={(e) => setYearVal(e.target.value)}
+                onChange={(e) => { setYearVal(e.target.value); setPage(1); }}
                 className="pl-7 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl"
               >
                 {Array.from({ length: 6 }, (_, i) => String(new Date().getFullYear() - i)).map((y) => (
@@ -231,7 +244,7 @@ export default function ExpensesPage() {
             <div className="text-2xl font-bold text-slate-900">₹{totalExpenses.toFixed(2)}</div>
           </div>
         </div>
-        <div className="text-xs text-slate-400">{expenses.length} entries</div>
+        <div className="text-xs text-slate-400">{filteredExpenses.length} entries</div>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
@@ -246,7 +259,7 @@ export default function ExpensesPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {expenses.length === 0 ? (
+            {filteredExpenses.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-5 py-10 text-center text-slate-400 text-sm">
                   No expenses logged yet. Tap &quot;Add Expense&quot; to record one.
@@ -296,7 +309,7 @@ export default function ExpensesPage() {
         </table>
         <Pagination
           currentPage={page}
-          totalItems={expenses.length}
+          totalItems={filteredExpenses.length}
           pageSize={PAGE_SIZE}
           onPageChange={setPage}
         />
