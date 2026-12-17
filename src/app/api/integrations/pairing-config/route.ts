@@ -7,7 +7,7 @@ export async function GET() {
       ? `https://${process.env.VERCEL_URL}`
       : 'https://chinebadam-pos.vercel.app');
 
-  const secret = process.env.PARTNER_WEBHOOK_SECRET || '';
+  const secret = (process.env.PARTNER_WEBHOOK_SECRET || '').trim();
 
   return NextResponse.json({
     webhookUrl: `${baseUrl.replace(/\/$/, '')}/api/integrations/partner-order`,
