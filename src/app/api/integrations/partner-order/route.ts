@@ -16,9 +16,24 @@ async function getDb() {
   return cachedClient.db();
 }
 
+function detectChannel(packageName: string, title: string, text: string): string {
+  const hay = `${packageName} ${title} ${text}`.toLowerCase();
+  if (hay.includes('zomato')) return 'Zomato';
+  if (hay.includes('swiggy')) return 'Swiggy';
+  if (hay.includes('ownly')) return 'Ownly';
+  return packageName === 'sms.inbox' ? 'SMS' : 'Partner';
+}
+
 function extractOrderId(text: string): string | null {
-  const match = text.match(/(?:order\s*(?:id|no|#)?\s*[:#-]??\s*)([A-Z0-9-]{4,20})/i);
+  const match = text.match(/(?:order\s*(?:id|no|#)?\s*[:#-]?\s*)([A-Z0-9-]{4,20})/i);
   return match ? match[1].toUpperCase() : null;
+}
+
+function extractAmount(text: string): number | null {
+  const match = text.match(/(?:₹|rs\.?|inr)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
+  if (!match) return null;
+  const val = Number(match[1].replace(/,/g, ''));
+  return Number.isFinite(val) ? val : null;
 }
 
 function buildDedupeKey(payload: {
@@ -66,14 +81,16 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const channel = String(body.channel || 'Partner').trim();
     const packageName = String(body.packageName || '').trim();
     const title = String(body.title || '').trim();
     const text = String(body.text || '').trim();
     const timestamp = Number(body.timestamp) || Date.now();
 
     const combinedText = `${title} ${text}`;
+    const channel = detectChannel(packageName, title, text);
     const externalOrderId = extractOrderId(combinedText);
+    const partnerPrice = extractAmount(combinedText);
+
     const dedupeKey = buildDedupeKey({
       channel,
       packageName,
@@ -102,15 +119,18 @@ export async function POST(req: NextRequest) {
 
     const newOrder = {
       source: 'partner_bridge',
+      importType: packageName === 'sms.inbox' ? 'sms_import' : 'notification',
       channel,
       packageName,
       externalOrderId,
       dedupeKey,
       title,
       text,
+      itemsSummary: text || title || 'Imported partner order',
       status: 'pending',
-      partnerPrice: null,
+      partnerPrice,
       posMenuPrice: null,
+      total: partnerPrice ?? 0,
       receivedAt: new Date(timestamp),
       createdAt: new Date(),
     };
@@ -123,6 +143,8 @@ export async function POST(req: NextRequest) {
         duplicate: false,
         message: 'New order saved to DB',
         orderId: result.insertedId,
+        channel,
+        partnerPrice,
         dedupeKey,
       },
       { status: 201 }
