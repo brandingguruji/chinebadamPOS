@@ -1,11 +1,27 @@
+export type BillShareOrderItem = {
+  name?: string;
+  dishName?: string;
+  itemName?: string;
+  title?: string;
+  productName?: string;
+  qty?: number;
+  quantity?: number;
+  price?: number;
+  unitPrice?: number;
+  rate?: number;
+};
+
 export type BillShareOrder = {
   orderNumber?: string | number;
   _id?: string;
+  id?: string;
   customerName?: string;
   phone?: string;
   customerPhone?: string;
   itemsSummary?: string;
-  items?: Array<{ name: string; qty?: number; quantity?: number; price?: number }>;
+  text?: string;
+  title?: string;
+  items?: BillShareOrderItem[];
   total?: number;
   partnerPrice?: number | null;
   channel?: string;
@@ -27,19 +43,28 @@ export function buildWhatsAppBillUrl(
   const phone = formatIndianPhoneForWhatsApp(order.phone || order.customerPhone);
   if (!phone) return null;
 
-  const orderId = order.orderNumber || order._id?.slice(-6) || 'N/A';
+  const orderId =
+    order.orderNumber || order._id?.slice(-6) || order.id?.slice(-6) || 'N/A';
   const amount = order.total ?? order.partnerPrice ?? 0;
 
   const itemLines =
     Array.isArray(order.items) && order.items.length > 0
       ? order.items
-          .map((item) => {
-            const qty = item.qty ?? item.quantity ?? 1;
-            const lineTotal = item.price ? ` - ₹${item.price * qty}` : '';
-            return `• ${qty}x ${item.name}${lineTotal}`;
-          })
-          .join('\n')
-      : order.itemsSummary || 'Order bill';
+        .map((item) => {
+          const label =
+            item.name ||
+            item.dishName ||
+            item.itemName ||
+            item.title ||
+            item.productName ||
+            'Item';
+          const qty = item.qty ?? item.quantity ?? 1;
+          const unitPrice = item.price ?? item.unitPrice ?? item.rate ?? 0;
+          const lineTotal = unitPrice ? ` - ₹${Number(unitPrice) * Number(qty)}` : '';
+          return `• ${qty}x ${label}${lineTotal}`;
+        })
+        .join('\n')
+      : order.itemsSummary || order.text || order.title || 'Order bill';
 
   const message = [
     `*${storeName}*`,
