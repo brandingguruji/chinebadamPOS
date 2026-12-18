@@ -7,6 +7,8 @@ import { useAdminData } from '@/components/AdminDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { Pagination } from '@/components/Pagination';
 import { ThermalReceiptModal, type ReceiptData } from '@/components/ThermalReceiptModal';
+import WhatsAppBillButton from '@/components/WhatsAppBillButton';
+import type { BillShareOrder } from '@/lib/whatsappBill';
 import type { BulkOrder, BulkOrderStatus } from '@/types';
 import clsx from 'clsx';
 import {
@@ -28,6 +30,11 @@ const EVENT_TYPES = ['Birthday', 'Marriage', 'Anniversary', 'Office Party', 'Fam
 const PAGE_SIZE = 8;
 
 type DatePreset = 'all' | 'today' | 'week' | 'month' | 'year' | 'custom';
+type PaymentState = 'Paid' | 'Partial' | 'Unpaid';
+
+type BulkOrderWithPaymentFlag = BulkOrder & {
+  paymentStatus?: 'Paid' | 'Unpaid' | 'Partial';
+};
 
 function formatYMD(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -67,6 +74,50 @@ function formatDate(d?: string) {
   return parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function getPaymentState(o: BulkOrderWithPaymentFlag): PaymentState {
+  const total = Number(o.totalPrice || 0);
+  const advance = Number(o.advancePaid || 0);
+  const due = o.balanceDue !== undefined ? Number(o.balanceDue) : Math.max(0, total - advance);
+
+  if (due <= 0.01 && total > 0) return 'Paid';
+  if (o.paymentStatus === 'Paid' && due <= 0.01) return 'Paid';
+  if (advance > 0) return 'Partial';
+  return 'Unpaid';
+}
+
+function getEffectiveBalanceDue(o: BulkOrderWithPaymentFlag): number {
+  const state = getPaymentState(o);
+  if (state === 'Paid') return 0;
+  if (o.balanceDue !== undefined) return Math.max(0, Number(o.balanceDue));
+  return Math.max(0, Number(o.totalPrice || 0) - Number(o.advancePaid || 0));
+}
+
+function bulkOrderToBillOrder(o: BulkOrderWithPaymentFlag): BillShareOrder {
+  const paymentState = getPaymentState(o);
+  const due = getEffectiveBalanceDue(o);
+  const deliveryLine = o.deliveryDate
+    ? `Delivery: ${formatDate(o.deliveryDate)}${o.deliveryTime ? ` · ${o.deliveryTime}` : ''}`
+    : '';
+  const paymentLine = `Adv: ₹${Number(o.advancePaid || 0).toFixed(0)} · Due: ₹${due.toFixed(0)} · ${paymentState}`;
+  const summary = [
+    `${o.eventType} (${o.peopleCount} pax): ${o.menuDetails}`,
+    deliveryLine,
+    paymentLine,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    orderNumber: o.orderNumber,
+    _id: o.id,
+    customerName: o.customerName,
+    phone: o.phone,
+    itemsSummary: summary,
+    total: Number(o.totalPrice || 0),
+    channel: 'Bulk Order',
+  };
+}
+
 const STATUS_BADGE: Record<BulkOrderStatus, string> = {
   Booked: 'bg-blue-100 text-blue-700',
   Preparing: 'bg-amber-100 text-amber-800',
@@ -74,18 +125,25 @@ const STATUS_BADGE: Record<BulkOrderStatus, string> = {
   Cancelled: 'bg-rose-100 text-rose-700',
 };
 
+const PAYMENT_BADGE: Record<PaymentState, string> = {
+  Paid: 'bg-emerald-100 text-emerald-700 border border-emerald-200',
+  Partial: 'bg-amber-100 text-amber-800 border border-amber-200',
+  Unpaid: 'bg-rose-100 text-rose-700 border border-rose-200',
+};
+
 export default function BulkOrdersPage() {
   const { bulkOrders: orders, bulkOrdersLoaded, setBulkOrders: setOrders, ensureBulkOrders } = useAdminData();
   const [loading, setLoading] = useState(!bulkOrdersLoaded);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | BulkOrderStatus>('All');
+  const [paymentFilter, setPaymentFilter] = useState<'All' | PaymentState>('All');
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [customFrom, setCustomFrom] = useState<string>(getTodayStr());
   const [customTo, setCustomTo] = useState<string>(getTodayStr());
   const [page, setPage] = useState(1);
 
   const [showModal, setShowModal] = useState(false);
-  const [editing, setEditing] = useState<BulkOrder | null>(null);
+  const [editing, setEditing] = useState<BulkOrderWithPaymentFlag | null>(null);
   const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
 
   // Form fields
@@ -96,6 +154,7 @@ export default function BulkOrdersPage() {
   const [peopleCount, setPeopleCount] = useState('10');
   const [totalPrice, setTotalPrice] = useState('');
   const [advancePaid, setAdvancePaid] = useState('0');
+  const [paymentStatus, setPaymentStatus] = useState<'Paid' | 'Unpaid'>('Unpaid');
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'Scan' | 'Card'>('Cash');
   const [orderDate, setOrderDate] = useState(getTodayStr());
   const [deliveryDate, setDeliveryDate] = useState(getTodayStr());
@@ -135,7 +194,9 @@ export default function BulkOrdersPage() {
   });
 
   const filtered = dateFiltered.filter((o) => {
+    const bridge = o as BulkOrderWithPaymentFlag;
     const matchStatus = statusFilter === 'All' || o.status === statusFilter;
+    const matchPayment = paymentFilter === 'All' || getPaymentState(bridge) === paymentFilter;
     const q = search.toLowerCase();
     const matchSearch =
       (o.customerName || '').toLowerCase().includes(q) ||
@@ -143,7 +204,7 @@ export default function BulkOrdersPage() {
       (o.menuDetails || '').toLowerCase().includes(q) ||
       (o.eventType || '').toLowerCase().includes(q) ||
       (o.orderNumber || '').toLowerCase().includes(q);
-    return matchStatus && matchSearch;
+    return matchStatus && matchPayment && matchSearch;
   });
 
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -156,11 +217,11 @@ export default function BulkOrdersPage() {
     .reduce((s, o) => s + Number(o.advancePaid || 0), 0);
   const totalBalance = dateFiltered
     .filter((o) => o.status !== 'Cancelled')
-    .reduce((s, o) => s + Number(o.balanceDue || 0), 0);
+    .reduce((s, o) => s + getEffectiveBalanceDue(o as BulkOrderWithPaymentFlag), 0);
 
   const calcTotal = Number(totalPrice) || 0;
   const calcAdvance = Math.max(0, Number(advancePaid) || 0);
-  const calcBalance = Math.max(0, calcTotal - calcAdvance);
+  const calcBalance = paymentStatus === 'Paid' ? 0 : Math.max(0, calcTotal - calcAdvance);
   const calcPeople = Math.max(1, Number(peopleCount) || 1);
   const perPlate = calcTotal > 0 ? (calcTotal / calcPeople).toFixed(0) : '0';
 
@@ -173,6 +234,7 @@ export default function BulkOrdersPage() {
     setPeopleCount('10');
     setTotalPrice('');
     setAdvancePaid('0');
+    setPaymentStatus('Unpaid');
     setPaymentMethod('Cash');
     setOrderDate(getTodayStr());
     setDeliveryDate(getTodayStr());
@@ -183,7 +245,8 @@ export default function BulkOrdersPage() {
     setShowModal(true);
   }
 
-  function openEdit(o: BulkOrder) {
+  function openEdit(o: BulkOrderWithPaymentFlag) {
+    const pState = getPaymentState(o);
     setEditing(o);
     setCustomerName(o.customerName || '');
     setPhone(o.phone || '');
@@ -192,6 +255,7 @@ export default function BulkOrdersPage() {
     setPeopleCount(String(o.peopleCount || 10));
     setTotalPrice(String(o.totalPrice || ''));
     setAdvancePaid(String(o.advancePaid || 0));
+    setPaymentStatus(pState === 'Paid' ? 'Paid' : 'Unpaid');
     setPaymentMethod(o.paymentMethod || 'Cash');
     setOrderDate(o.orderDate || getTodayStr());
     setDeliveryDate(o.deliveryDate || getTodayStr());
@@ -227,6 +291,9 @@ export default function BulkOrdersPage() {
       return;
     }
 
+    const effectiveAdvance = paymentStatus === 'Paid' ? calcTotal : calcAdvance;
+    const effectiveBalance = Math.max(0, calcTotal - effectiveAdvance);
+
     setSaving(true);
     try {
       const payload = {
@@ -236,7 +303,9 @@ export default function BulkOrdersPage() {
         menuDetails: menuDetails.trim(),
         peopleCount: calcPeople,
         totalPrice: calcTotal,
-        advancePaid: calcAdvance,
+        advancePaid: effectiveAdvance,
+        balanceDue: effectiveBalance,
+        paymentStatus: effectiveBalance <= 0.01 ? 'Paid' : 'Unpaid',
         paymentMethod,
         orderDate,
         deliveryDate,
@@ -264,17 +333,19 @@ export default function BulkOrdersPage() {
     }
   }
 
-  async function handleCollectAndComplete(o: BulkOrder) {
-    if (!confirm(`Mark ${o.orderNumber} as Completed & Fully Paid (₹${o.totalPrice})?`)) return;
+  async function handleMarkPaid(o: BulkOrderWithPaymentFlag) {
+    const due = getEffectiveBalanceDue(o);
+    if (!confirm(`Mark ${o.orderNumber} payment as Paid (₹${o.totalPrice}, settling ₹${due.toFixed(0)} due)?`)) return;
     try {
       const updated = await updateBulkOrder(token, o.id, {
-        status: 'Completed',
         advancePaid: o.totalPrice,
-      });
+        balanceDue: 0,
+        paymentStatus: 'Paid',
+      } as Parameters<typeof updateBulkOrder>[2]);
       setOrders((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      toast.success(`Order ${updated.orderNumber} completed & settled!`);
+      toast.success(`Payment marked Paid for ${o.orderNumber}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to complete order');
+      toast.error(err instanceof Error ? err.message : 'Failed to mark payment as Paid');
     }
   }
 
@@ -289,7 +360,8 @@ export default function BulkOrdersPage() {
     }
   }
 
-  function openThermalBill(o: BulkOrder) {
+  function openThermalBill(o: BulkOrderWithPaymentFlag) {
+    const due = getEffectiveBalanceDue(o);
     setReceiptData({
       orderNumber: o.orderNumber,
       date: new Date().toLocaleDateString('en-IN'),
@@ -311,7 +383,7 @@ export default function BulkOrdersPage() {
       tax: 0,
       total: Number(o.totalPrice || 0),
       advancePaid: Number(o.advancePaid || 0),
-      balanceDue: Number(o.balanceDue || 0),
+      balanceDue: due,
     });
   }
 
@@ -432,7 +504,7 @@ export default function BulkOrdersPage() {
         </div>
       </div>
 
-      {/* Search & Status Filter */}
+      {/* Search, Order Status & Payment Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px] max-w-xs">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -467,6 +539,26 @@ export default function BulkOrdersPage() {
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(['All', 'Paid', 'Partial', 'Unpaid'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => {
+                setPaymentFilter(p);
+                setPage(1);
+              }}
+              className={clsx(
+                'px-3 py-1.5 rounded-xl text-xs font-semibold border transition',
+                paymentFilter === p
+                  ? 'bg-slate-800 text-white border-slate-800'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              )}
+            >
+              {p === 'All' ? 'All Payments' : p}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Bulk Orders Cards + Pagination */}
@@ -477,105 +569,121 @@ export default function BulkOrdersPage() {
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {paginated.map((o) => (
-              <div key={o.id} className="p-4 sm:p-5 hover:bg-slate-50/60 transition space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-slate-900">{o.orderNumber}</span>
-                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700">
-                        {o.eventType}
+            {paginated.map((raw) => {
+              const o = raw as BulkOrderWithPaymentFlag;
+              const pState = getPaymentState(o);
+              const due = getEffectiveBalanceDue(o);
+
+              return (
+                <div key={o.id} className="p-4 sm:p-5 hover:bg-slate-50/60 transition space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-slate-900">{o.orderNumber}</span>
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700">
+                          {o.eventType}
+                        </span>
+                        <span
+                          className={clsx(
+                            'text-[11px] font-bold px-2.5 py-0.5 rounded-full',
+                            STATUS_BADGE[o.status] || STATUS_BADGE.Booked
+                          )}
+                        >
+                          {o.status}
+                        </span>
+                        <span
+                          className={clsx(
+                            'text-[11px] font-bold px-2.5 py-0.5 rounded-full',
+                            PAYMENT_BADGE[pState]
+                          )}
+                        >
+                          {pState}
+                        </span>
+                      </div>
+                      <div className="text-sm font-semibold text-slate-800 mt-1">
+                        {o.customerName}{' '}
+                        <span className="text-xs font-normal text-slate-500 inline-flex items-center gap-1 ml-1">
+                          <Phone size={11} />
+                          {o.phone}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <div className="text-base font-extrabold text-slate-900">
+                        ₹{Number(o.totalPrice || 0).toFixed(0)}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Adv: <span className="font-semibold text-emerald-600">₹{Number(o.advancePaid || 0).toFixed(0)}</span> ·
+                        Due: <span className={clsx('font-semibold', due > 0 ? 'text-rose-600' : 'text-emerald-600')}>₹{due.toFixed(0)}</span> ·
+                        <span className={clsx('font-bold', pState === 'Paid' ? 'text-emerald-700' : 'text-rose-600')}>{pState}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Menu & Dates Row */}
+                  <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5">
+                    <div className="font-semibold text-slate-800">{o.menuDetails}</div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-500">
+                      <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                        <Users size={12} className="text-teal-600" />
+                        {o.peopleCount} People
                       </span>
-                      <span
-                        className={clsx(
-                          'text-[11px] font-bold px-2.5 py-0.5 rounded-full',
-                          STATUS_BADGE[o.status] || STATUS_BADGE.Booked
-                        )}
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar size={12} className="text-slate-400" />
+                        Order Date: <strong className="text-slate-700">{formatDate(o.orderDate)}</strong>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock size={12} className="text-amber-600" />
+                        Delivery Date:{' '}
+                        <strong className="text-amber-800">
+                          {formatDate(o.deliveryDate)}
+                          {o.deliveryTime ? ` · ${o.deliveryTime}` : ''}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                    <WhatsAppBillButton order={bulkOrderToBillOrder(o)} />
+                    {o.status !== 'Cancelled' && pState !== 'Paid' && (
+                      <button
+                        type="button"
+                        onClick={() => handleMarkPaid(o)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
                       >
-                        {o.status}
-                      </span>
-                    </div>
-                    <div className="text-sm font-semibold text-slate-800 mt-1">
-                      {o.customerName}{' '}
-                      <span className="text-xs font-normal text-slate-500 inline-flex items-center gap-1 ml-1">
-                        <Phone size={11} />
-                        {o.phone}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="text-right">
-                    <div className="text-base font-extrabold text-slate-900">
-                      ₹{Number(o.totalPrice || 0).toFixed(0)}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      Adv: <span className="font-semibold text-emerald-600">₹{Number(o.advancePaid || 0).toFixed(0)}</span> ·
-                      Due: <span className="font-semibold text-rose-600">₹{Number(o.balanceDue || 0).toFixed(0)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Menu & Dates Row */}
-                <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5">
-                  <div className="font-semibold text-slate-800">{o.menuDetails}</div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-500">
-                    <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                      <Users size={12} className="text-teal-600" />
-                      {o.peopleCount} People
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar size={12} className="text-slate-400" />
-                      Order Date: <strong className="text-slate-700">{formatDate(o.orderDate)}</strong>
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock size={12} className="text-amber-600" />
-                      Delivery Date:{' '}
-                      <strong className="text-amber-800">
-                        {formatDate(o.deliveryDate)}
-                        {o.deliveryTime ? ` · ${o.deliveryTime}` : ''}
-                      </strong>
-                    </span>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
-                  {o.status !== 'Completed' && o.status !== 'Cancelled' && (
+                        <CheckCircle2 size={13} />
+                        Mark Paid (₹{due.toFixed(0)})
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => handleCollectAndComplete(o)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                      onClick={() => openThermalBill(o)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-200 text-teal-700 hover:bg-teal-50 text-xs font-semibold transition"
                     >
-                      <CheckCircle2 size={13} />
-                      {o.balanceDue > 0 ? `Collect ₹${o.balanceDue} & Complete` : 'Mark Completed'}
+                      <Printer size={13} />
+                      Bill
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openThermalBill(o)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-200 text-teal-700 hover:bg-teal-50 text-xs font-semibold transition"
-                  >
-                    <Printer size={13} />
-                    Bill
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEdit(o)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold transition"
-                  >
-                    <Edit3 size={13} />
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(o)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(o)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold transition"
+                    >
+                      <Edit3 size={13} />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(o)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -679,7 +787,7 @@ export default function BulkOrdersPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Order Status</label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as BulkOrderStatus)}
@@ -737,10 +845,11 @@ export default function BulkOrdersPage() {
                   <input
                     type="number"
                     min={0}
-                    value={advancePaid}
+                    disabled={paymentStatus === 'Paid'}
+                    value={paymentStatus === 'Paid' ? String(calcTotal) : advancePaid}
                     onChange={(e) => setAdvancePaid(e.target.value)}
                     placeholder="0"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
               </div>
@@ -750,12 +859,29 @@ export default function BulkOrdersPage() {
                 <span className="text-teal-800 font-medium">
                   Per plate: <strong>₹{perPlate}</strong>
                 </span>
-                <span className="text-rose-700 font-bold">
-                  Balance Due: ₹{calcBalance.toFixed(0)}
+                <span className={clsx('font-bold', calcBalance > 0 ? 'text-rose-700' : 'text-emerald-700')}>
+                  Balance Due: ₹{calcBalance.toFixed(0)} · {calcBalance <= 0.01 ? 'Paid' : 'Pending'}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Flag</label>
+                  <select
+                    value={paymentStatus}
+                    onChange={(e) => {
+                      const next = e.target.value as 'Paid' | 'Unpaid';
+                      setPaymentStatus(next);
+                      if (next === 'Paid' && calcTotal > 0) {
+                        setAdvancePaid(String(calcTotal));
+                      }
+                    }}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  >
+                    <option value="Unpaid">Unpaid / Partial</option>
+                    <option value="Paid">Paid</option>
+                  </select>
+                </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Method</label>
                   <select
